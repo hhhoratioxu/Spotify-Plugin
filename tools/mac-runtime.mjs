@@ -3,6 +3,7 @@ import {macTrackStorage} from '../src/mac-network.mjs';
 import {macFallbackCompat} from '../Loon/Development/SpotifyMacMetadata20261114/mac-fallback-compat.mjs';
 import {candidateCodec} from '../Loon/Development/SpotifyMacMetadata20261114/candidate-codec.mjs';
 import {macMetadataCacheRuntime} from './mac-metadata-cache.mjs';
+import {macDisplay} from '../Loon/Development/SpotifyMac20261114/mac-display.mjs';
 
 export function macMetadataRuntime(entry,source) {
   return '(function(hostDone){\n'+candidateCodec(131072)+macMetadataEntry.toString()+'\n'+macMetadataCacheRuntime(source)+`
@@ -21,4 +22,27 @@ export function macLyricsRuntime(lyrics) {
 const $done=result=>hostDone(macFallbackCompat($response,result,{utf8Size,utf8,text,scanJSON:boundedJSON,providers:Object.keys(SOURCES)}));
 `+lyrics+'\n})($done);\n';
   return macNetworkRuntime(body);
+}
+
+export function surgeLyricsRuntime(lyrics) {
+  return `(function(hostDone,hostStore){
+if (typeof $request === "undefined" || ($request.method && $request.method !== "GET")) { hostDone({}); return; }
+const desktop = typeof $environment !== "undefined" && $environment?.system === "macOS";
+${macTrackStorage.toString()}
+const $persistentStore = desktop ? macTrackStorage(hostStore,typeof $request === "undefined" ? null : $request?.url) : hostStore;
+const $done = desktop ? desktopOutput(hostDone) : hostDone;
+function desktopOutput(done) {
+${candidateCodec(262144)}
+${macDisplay.toString()}
+${macFallbackCompat.toString()}
+  const codec = {utf8Size,utf8,text,scanJSON:boundedJSON,providers:Object.keys(SOURCES)};
+  return output => {
+    const response = typeof $response === "undefined" ? null : $response;
+    const argument = typeof $argument === "undefined" ? undefined : $argument;
+    done(macFallbackCompat(response,macDisplay(response,output,argument,codec),codec));
+  };
+}
+${lyrics}
+})($done,$persistentStore);
+`;
 }

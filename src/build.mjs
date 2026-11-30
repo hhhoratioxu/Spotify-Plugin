@@ -82,11 +82,12 @@ const nativeEntryAdapter = entryAdapter
   .replace('nativeMain().catch(() => nativeDone({}));','try { nativeMain(); } catch { nativeDone({}); }');
 // Reuse the validated track JSON format from the desktop adapter and write
 // only the checked catalog identity into the existing shared cache.
-const loonEntryAdapter = nativeEntryAdapter.replace('const result = verseLyricsCore(ctx);', `
+function trackMetadataAdapter(limit) {
+  return nativeEntryAdapter.replace('const result = verseLyricsCore(ctx);', `
   if (ctx.response?.status === 200) {
     const track = META_URL.test(ctx.request.url);
     const direct = track || SCROLL_URL.test(ctx.request.url);
-    const body = readNativeEntryBody(ctx.response,direct ? 64000 : 32000);
+    const body = readNativeEntryBody(ctx.response,${limit});
     if (track && /json/i.test(header(ctx.response.headers,"Content-Type"))) {
       if (header(ctx.response.headers, MARKER)) return nativeDone({});
       const patched = macMetadataEntry($request,{status:ctx.response.status,headers:$response.headers,body},ctx.env,{
@@ -104,6 +105,12 @@ const loonEntryAdapter = nativeEntryAdapter.replace('const result = verseLyricsC
   }
   const result = verseLyricsCore(ctx);
 `);
+}
+const loonEntryAdapter = trackMetadataAdapter('direct ? 64000 : 32000');
+const surgeIOS = 'typeof $environment !== "undefined" && $environment?.system === "iOS"';
+const surgeEntryAdapter = trackMetadataAdapter(`(${surgeIOS}) ? (direct ? 64000 : 32000) : PLAYER_LIMIT`)
+  .replace('if (ctx.response?.status === 200) {', `if (ctx.request.method && !["GET","POST","PUT"].includes(ctx.request.method)) return nativeDone({});
+  if (ctx.response?.status === 200) {`);
 // The lyric hook does not need bootstrap/card/context entry rewriting. Keep
 // metadata decoders used by fallback lookups, and preserve the exact lyric path.
 let lyrics = clean.slice(0,clean.indexOf('// Original, narrowly scoped iOS lyric-entry'));
@@ -159,9 +166,24 @@ const loonLyricsAdapter = flowAdapter
   nativeDeadline = Date.now() + 12000;`)
   .replace('if (result.body !== undefined && ctx.response) {',
     'if (result.body !== undefined && ctx.response && ($response.body !== undefined || result.status === 200)) {');
+const surgeLyricsAdapter = flowAdapter
+  .replace('CLIENT === "Loon" ? {getText:', 'CLIENT === "Surge" ? {getText:')
+  .replace('nativeDeadline = Date.now() + 12000;', `
+  if (ctx.response && (ctx.response.status === 200 || ctx.response.status === 404) && ${surgeIOS}) {
+    ctx.response.boundedBytes(64000);
+  }
+  nativeDeadline = Date.now() + 12000;`);
 const syncRequest=strip(request).replace('async function verseLyricsCore','function verseLyricsCore');
+// Surge supplies the decompressed bytes to response scripts. Only lyrics and
+// entry discovery need revalidation; keep compression and player-state caching.
+const surgeRequest = syncRequest
+  .replace(',LYRICS_GATE_URL,PLAYER_ENTRY_URL]', ',LYRICS_GATE_URL]')
+  .replace(',"Accept-Encoding"', '')
+  .replace('headers.set("Accept-Encoding","identity");', '');
 const syncRequestAdapter=requestNativeAdapter.replace('else Promise.resolve(verseLyricsCore({request:{url:$request.url,headers:new NativeHeaders($request.headers)},env:nativeArguments()}))\n    .then(r=>nativeDone(r?.headers?{headers:r.headers.native()}:{}),()=>nativeDone({}));',
   'else { const r=verseLyricsCore({request:{url:$request.url,headers:new NativeHeaders($request.headers)},env:nativeArguments()}); nativeDone(r?.headers?{headers:r.headers.native()}:{}); }');
+const surgeRequestAdapter = syncRequestAdapter.replace('|| (typeof $response',
+  '|| ($request.method && !["GET","POST","PUT"].includes($request.method)) || (typeof $response');
 // A cold busy response must not instantiate the full lyric bundle merely to
 // discover the existing owner. Generate this small synchronous gate from the
 // same settings/cache/lease implementations; warm caches enter the full core.
@@ -221,12 +243,16 @@ async function save(path,body){
   manifest.push({path,bytes:Buffer.byteLength(body),originalBytes,sha:gitSHA(body),sha256:createHash('sha256').update(body).digest('hex')});
 }
 for(const client of ['Surge','Loon','Shadowrocket','QuantumultX']){
-  const lyricsAdapter = client === 'Loon' ? loonLyricsAdapter : flowAdapter;
-  const responseAdapter = client === 'Loon' ? loonEntryAdapter : nativeEntryAdapter;
-  const entryCodec = client === 'Loon' ? macMetadataEntry.toString()+'\n'+boundedJSON.toString() : '';
+  const lyricsAdapter = {Loon:loonLyricsAdapter,Surge:surgeLyricsAdapter}[client] || flowAdapter;
+  const responseAdapter = {Loon:loonEntryAdapter,Surge:surgeEntryAdapter}[client] || nativeEntryAdapter;
+  const entryCodec = responseAdapter === nativeEntryAdapter ? '' : macMetadataEntry.toString()+'\n'+boundedJSON.toString();
   await save(client+'/script/SpotifyLyrics.js',`/* VerseLyrics ${client} adapter 18; core 3.2.2.\n * Original host bridge. No external JavaScript runtime.\n */\n/*\n${notice}*/\n(() => {\n"use strict";\n${runner}\n${localUntilIO(nativeLyrics,["verseLyricsCore","translate","fallbackPalette"])}\n${localUntilIO(lyricsAdapter.replace('__CLIENT__',client),["nativeMain"])}\n})();\n`);
   await save(client+'/script/SpotifyLyrics.Entry.js',`/* VerseLyrics ${client} lightweight entry 3.2.2. */\n(() => {\n"use strict";\n${strip(nativeEntry)}${entryCodec ? '\n'+entryCodec : ''}\n${responseAdapter.replace('__CLIENT__',client)}\n})();\n`);
-  if(client !== 'Loon') await save(client+'/script/SpotifyLyrics.Request.js',`(() => {\n"use strict";\n${syncRequest}\n${syncRequestAdapter.replace('__CLIENT__',client)}\n})();\n`);
+  if(client !== 'Loon') {
+    const requestCore = client === 'Surge' ? surgeRequest : syncRequest;
+    const adapter = client === 'Surge' ? surgeRequestAdapter : syncRequestAdapter;
+    await save(client+'/script/SpotifyLyrics.Request.js',`(() => {\n"use strict";\n${requestCore}\n${adapter.replace('__CLIENT__',client)}\n})();\n`);
+  }
 }
 await save('Egern/script/SpotifyLyrics/spotify-lyrics.js',`/* VerseLyrics 3.2.2 — Egern native ctx module. */\n/*\n${notice}*/\n${lyrics}`);
 await save('Egern/script/SpotifyLyrics/spotify-lyrics-entry.js',entry);

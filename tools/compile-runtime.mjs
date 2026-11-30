@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {sourceBuffer} from './source-snapshot.mjs';
 import {macDisplay} from '../Loon/Development/SpotifyMac20261114/mac-display.mjs';
-import {macMetadataRuntime,macLyricsRuntime} from './mac-runtime.mjs';
+import {macMetadataRuntime,macLyricsRuntime,surgeLyricsRuntime} from './mac-runtime.mjs';
 
 const project=fileURLToPath(new URL('../',import.meta.url));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -41,7 +41,9 @@ export function compileRuntime(root=project) {
     function install(dir,relative='') {
       for (const item of readdirSync(dir,{withFileTypes:true})) {
         const path=join(relative,item.name),source=join(dir,item.name);
-        if(item.isDirectory())install(source,path);else save(path,readFileSync(source));
+        if (item.isDirectory()) install(source,path);
+        else if (path==='Surge/script/SpotifyLyrics.js') save(path,Buffer.from(surgeLyricsRuntime(readFileSync(source,'utf8'))));
+        else save(path,readFileSync(source));
       }
     }
     install(join(scratch,'runtime'));
@@ -63,7 +65,7 @@ export function compileRuntime(root=project) {
     if (!isrcParser) throw Error('Missing recording identifier parser');
     save('Loon/script/SpotifyLyrics.Versions.js',Buffer.from(isrcParser[0]+'\n'+readFileSync(join(root,versionAction),'utf8')));
     for(const path of [versionAction,'src/mac-network.mjs','tools/mac-runtime.mjs','tools/mac-metadata-cache.mjs','Loon/Development/SpotifyMacMetadata20261114/mac-fallback-compat.mjs','Loon/Development/SpotifyMacMetadata20261114/candidate-codec.mjs'])inputs.push({path,sha256:sha(readFileSync(join(root,path)))});
-    const manifest={schema:1,core:'3.2.2',patch:'ios-body-admission-and-track-json',inputs,macPresentationSHA256:sha(Buffer.from(macDisplay.toString())),artifacts:artifacts.sort((a,b)=>a.path.localeCompare(b.path))};
+    const manifest={schema:1,core:'3.2.2',patch:'surge6-native-lyrics',inputs,macPresentationSHA256:sha(Buffer.from(macDisplay.toString())),artifacts:artifacts.sort((a,b)=>a.path.localeCompare(b.path))};
     mkdirSync(stage,{recursive:true});writeFileSync(join(stage,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
     return {stage,manifest};
   } finally {rmSync(scratch,{recursive:true,force:true});}
