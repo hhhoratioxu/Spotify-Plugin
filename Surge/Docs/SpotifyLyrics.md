@@ -1,6 +1,6 @@
 # SpotifyLyrics · Surge 6
 
-Surge 6 模块版本为 `2026.11.30`。同一份模块自动按 iPhone、iPad 或 Mac 选择脚本规则。补词、翻译和时间轴使用 [Spotify-Plugin](https://github.com/hhhoratioxu/Spotify-Plugin) 的 3.2.2 核心。
+Surge 6 模块版本为 `2026.12.01`。同一份模块自动按 iPhone、iPad 或 Mac 选择脚本规则。补词、翻译和时间轴使用 [Spotify-Plugin](https://github.com/hhhoratioxu/Spotify-Plugin) 的 3.2.2 核心。
 
 中文原词保持，其他语言按目标设置进入翻译。中外文混合句保留中文片段，语言未知的纯汉字保留。Mac 的逐行同步和静态 JSON 歌词可在同一行记录中显示原词和译文。包含逐字时间轴的原词继续使用 Spotify 原有结构。[多语言修复记录](../../docs/translation-2026-11-15.md)
 
@@ -12,7 +12,7 @@ Surge 6 模块版本为 `2026.11.30`。同一份模块自动按 iPhone、iPad �
 
 1. 在 Surge 的「模块」中启用 `SpotifyLyrics`，同一台设备只启用一份歌词处理模块。
 2. 使用已安装且信任的 Surge CA 证书并开启 HTTPS 解密。模块仅加入 `spclient.wg.spotify.com` 和 `*-spclient.spotify.com`。
-3. 重新打开 Spotify。在 Surge 模块详情中可查看版本 `2026.11.30`。
+3. 重新打开 Spotify。在 Surge 模块详情中可查看功能介绍和版本 `2026.12.01`。
 
 已发布的远程模块可从 [GitHub Dev](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) 加载，实际版本以模块详情为准。远程模块的运行脚本使用固定提交。
 
@@ -33,7 +33,7 @@ Surge 6 模块版本为 `2026.11.30`。同一份模块自动按 iPhone、iPad �
 | `REPLACE_UNSYNCED` | `true` | 开启：官方只有静态歌词时尝试备用同步源；未匹配保留官方原词。关闭：保留官方静态歌词，完全无词时的补词及翻译仍正常。 可选：`true`, `false`。 |
 | `SOURCE_TRANSLATIONS` | `true` | 目标为简体中文时，可复用逐行严格对齐的来源译文。关闭后使用翻译服务。 |
 
-在 Surge 的模块参数中编辑一次即可应用至所有脚本。繁体中文使用 `TARGET_LANGUAGE=zh-TW`。
+Surge 的模块参数页列出了每个选项的中文用途、默认值和常用填法。在该页编辑一次即可应用至所有脚本。繁体中文使用 `TARGET_LANGUAGE=zh-TW`。[Surge 模块参数表](https://manual.nssurge.com/profile/module.html#parameter-tables)
 
 取得可用插件译文时保留原词及时间轴并写入新的译文列表；服务失败或没有可用结果时保留完整官方响应与原生译文。关闭翻译同样保留官方响应。补源核对歌名、艺人和时长，优先同专辑，跨专辑列表搜索要求唯一，LRCLIB 签名结果需通过严格身份、时长与版本校验；来源没有收录时不能凭空补全歌词。
 

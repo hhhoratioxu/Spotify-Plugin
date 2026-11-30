@@ -1,11 +1,11 @@
 #!name=SpotifyLyrics
-#!desc=Surge 6 · 同步补词与翻译 · 中文原词保留 · iPhone 正文限量 · Mac 逐行双语
-#!version=2026.11.30
+#!desc=适用 Surge 6 的 iPhone、iPad 和 Mac。　1. 同步补词。Spotify 缺词时，从备用来源查找匹配歌词。　2. 歌词翻译。中文原词保留，其他语言可翻译。　3. 手机正文限量。过大的响应由 Spotify 原样接收。　4. Mac 逐行双语。在可兼容的歌词中同时显示原词和译文。　使用时需开启 Surge 的 HTTPS 解密。
+#!version=2026.12.01
 #!author=Horatio Xu
 #!homepage=https://github.com/hhhoratioxu/Spotify-Plugin/blob/dev/Surge/Docs/SpotifyLyrics.md
 #!requirement=SYSTEM == 'iOS' || SYSTEM == 'macOS'
 #!arguments=TRANSLATION_ENABLED:true,TARGET_LANGUAGE:zh-CN,FALLBACK_PROVIDER:auto,DISCOVER_MISSING:true,SOURCE_TRANSLATIONS:true,REPLACE_UNSYNCED:true,NETWORK_MODE:online,FALLBACK_MODE:synced,FALLBACK_OFFSET_MS:0,FETCH_ARTWORK_COLOR:true,MEMORY_MODE:standard,PREFERRED_SOURCE:auto
-#!arguments-desc=目标语言默认 zh-CN，繁体使用 zh-TW。其他参数请参考模块主页。
+#!arguments-desc=true 表示开启，false 表示关闭。　1. 歌词翻译（TRANSLATION_ENABLED，默认 true）翻译非中文歌词，保留中文原词。　2. 翻译语言（TARGET_LANGUAGE，默认 zh-CN）zh-CN 简体中文、zh-TW 繁体中文、en 英文、ja 日文、ko 韩文。　3. 备用歌词源（FALLBACK_PROVIDER，默认 auto）auto 自动查找，off 关闭补词。可指定 LRCLIB（lrclib）、QQ 音乐（qq）、网易云（netease）、酷狗（kugou）、酷我（kuwo）或 lyrics.ovh（lyricsovh）。　4. 发现无词歌曲（DISCOVER_MISSING，默认 true）尝试让 Spotify 为缺词歌曲打开歌词入口。　5. 复用来源译文（SOURCE_TRANSLATIONS，默认 true）目标为简体中文时，复用可逐行对齐的来源译文，减少翻译请求。　6. 升级静态歌词（REPLACE_UNSYNCED，默认 true）官方歌词没有时间轴时，尝试换成匹配的同步歌词，匹配不到则保留官方原词。　7. 联网模式（NETWORK_MODE，默认 online）online 可联网补词和翻译，cache-only 只使用已有缓存。　8. 补词策略（FALLBACK_MODE，默认 synced）synced 优先找同步歌词，fast 在完全缺词时可先显示核对通过的纯文本。　9. 补词时间校正（FALLBACK_OFFSET_MS，默认 0）单位为毫秒，正数延后、负数提前，例如 500 延后半秒。只调整补充歌词。　10. 读取封面配色（FETCH_ARTWORK_COLOR，默认 true）缺少配色时联网取色。关闭后使用已缓存配色或中性灰。　11. 缓存容量（MEMORY_MODE，默认 standard）standard 最多 128 条、64,000 字符，compact 最多 64 条、32,000 字符。　12. 优先歌词源（PREFERRED_SOURCE，默认 auto）备用歌词源设为 auto 时，可填写一个来源代码优先查询，其他来源继续尝试。
 
 [Script]
 VerseLyrics-Request = type=http-request,pattern=^https://(?:spclient\.wg|[a-z0-9-]+-spclient)\.spotify\.com(?::443)?/(?:color-lyrics/v2/track/[0-9A-Za-z]{22}(?:/image/[^?#\s]+)?/?|metadata/4/track/[0-9a-f]{32}|scrollsita/v1/scroll/spotify(?::|%3[aA])track(?::|%3[aA])[0-9A-Za-z]{22}/?|extended-metadata/v0/extended-metadata/?|user-customization-service/v1/customize/?|bootstrap/v1/bootstrap/?|v1/customize/?)(?:\?.*)?$,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/7dfd80325494bd8fa119bc7b384b552512375a3b/Surge/script/SpotifyLyrics.Request.js,timeout=3,argument="TRANSLATION_ENABLED={{{TRANSLATION_ENABLED}}}&TARGET_LANGUAGE={{{TARGET_LANGUAGE}}}&FALLBACK_PROVIDER={{{FALLBACK_PROVIDER}}}&DISCOVER_MISSING={{{DISCOVER_MISSING}}}&SOURCE_TRANSLATIONS={{{SOURCE_TRANSLATIONS}}}&REPLACE_UNSYNCED={{{REPLACE_UNSYNCED}}}&NETWORK_MODE={{{NETWORK_MODE}}}&FALLBACK_MODE={{{FALLBACK_MODE}}}&FALLBACK_OFFSET_MS={{{FALLBACK_OFFSET_MS}}}&FETCH_ARTWORK_COLOR={{{FETCH_ARTWORK_COLOR}}}&MEMORY_MODE={{{MEMORY_MODE}}}&PREFERRED_SOURCE={{{PREFERRED_SOURCE}}}",engine=jsc

@@ -63,6 +63,24 @@ test('Surge module exposes the preserved defaults and one request script with no
   }
 });
 
+test('Surge metadata describes the module functions and all declared settings',()=>{
+  const lines=profile.split('\n');
+  const overview=lines.find(line=>line.startsWith('#!desc='));
+  for (const feature of ['同步补词','歌词翻译','手机正文限量','Mac 逐行双语','HTTPS 解密']) assert.ok(overview.includes(feature),feature);
+
+  const help=lines.find(line=>line.startsWith('#!arguments-desc=')).split('　').slice(1);
+  const documented=help.map((item,index)=>{
+    const match=/^(\d+)\. ([^（]+)（([A-Z_]+)，默认 ([^）]+)）(.+)$/u.exec(item);
+    assert.ok(match,item);
+    assert.equal(Number(match[1]),index+1);
+    assert.match(match[2],/\p{Script=Han}/u);
+    assert.match(match[5],/\p{Script=Han}/u);
+    return [match[3],match[4]];
+  });
+  assert.equal(documented.length,Object.keys(surgeDefaults).length);
+  assert.deepEqual(Object.fromEntries(documented),surgeDefaults);
+});
+
 test('Surge iPhone and Mac select one bounded binary response per Spotify route',()=>{
   const mobile=rules(profile,'IOS').filter(rule=>rule.type==='http-response');
   const desktop=rules(profile,'MACOS').filter(rule=>rule.type==='http-response');

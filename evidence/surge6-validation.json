@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-11-30T15:54:23.651698+00:00",
+  "recordedAt": "2026-11-30T16:02:54.930512+00:00",
   "scope": "Synthetic profiles resolved from the verified local module; no user profile or credentials",
   "parser": "https://manual.nssurge.com/tools/profile-validation.html",
   "parserVersion": "6012000",
@@ -21,12 +21,13 @@
       "valid": true
     }
   ],
-  "moduleVersion": "2026.11.30",
-  "moduleSHA256": "945df1d2c5be97f5e9167a896a23562194f16b657c727a12017263f55dd34c93",
+  "moduleVersion": "2026.12.01",
+  "moduleSHA256": "fdd3d70c3617e851a14c279a6184e82bdaefd4ad723f7c42d45e5efcc276efec",
+  "documentedParameters": 12,
   "runtimeRevision": "7dfd80325494bd8fa119bc7b384b552512375a3b",
   "archive": {
-    "bytes": 75687,
-    "sha256": "05444e2bd9e17881098013a788862e6355bb0ebbd6311048f17c4203d2ab087a",
+    "bytes": 76717,
+    "sha256": "dba81fa2a85bf66115535febc6976d48dff9a74b3905086b4095009011af50fd",
     "verifiedFiles": 5
   },
   "nativePlaybackTested": false,

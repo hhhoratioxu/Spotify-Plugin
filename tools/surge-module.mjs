@@ -7,11 +7,30 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const runtimeDir='Surge/script/';
 const localPath='script/SpotifyLyricsSurge6/';
 const names={request:'SpotifyLyrics.Request.js',lyrics:'SpotifyLyrics.js',entry:'SpotifyLyrics.Entry.js'};
-export const surgeDefaults={
-  TRANSLATION_ENABLED:'true',TARGET_LANGUAGE:'zh-CN',FALLBACK_PROVIDER:'auto',DISCOVER_MISSING:'true',
-  SOURCE_TRANSLATIONS:'true',REPLACE_UNSYNCED:'true',NETWORK_MODE:'online',FALLBACK_MODE:'synced',
-  FALLBACK_OFFSET_MS:'0',FETCH_ARTWORK_COLOR:'true',MEMORY_MODE:'standard',PREFERRED_SOURCE:'auto',
+export const surgeVersion='2026.12.01';
+const settings={
+  TRANSLATION_ENABLED:{value:'true',label:'歌词翻译',help:'翻译非中文歌词，保留中文原词。'},
+  TARGET_LANGUAGE:{value:'zh-CN',label:'翻译语言',help:'zh-CN 简体中文、zh-TW 繁体中文、en 英文、ja 日文、ko 韩文。'},
+  FALLBACK_PROVIDER:{value:'auto',label:'备用歌词源',help:'auto 自动查找，off 关闭补词。可指定 LRCLIB（lrclib）、QQ 音乐（qq）、网易云（netease）、酷狗（kugou）、酷我（kuwo）或 lyrics.ovh（lyricsovh）。'},
+  DISCOVER_MISSING:{value:'true',label:'发现无词歌曲',help:'尝试让 Spotify 为缺词歌曲打开歌词入口。'},
+  SOURCE_TRANSLATIONS:{value:'true',label:'复用来源译文',help:'目标为简体中文时，复用可逐行对齐的来源译文，减少翻译请求。'},
+  REPLACE_UNSYNCED:{value:'true',label:'升级静态歌词',help:'官方歌词没有时间轴时，尝试换成匹配的同步歌词，匹配不到则保留官方原词。'},
+  NETWORK_MODE:{value:'online',label:'联网模式',help:'online 可联网补词和翻译，cache-only 只使用已有缓存。'},
+  FALLBACK_MODE:{value:'synced',label:'补词策略',help:'synced 优先找同步歌词，fast 在完全缺词时可先显示核对通过的纯文本。'},
+  FALLBACK_OFFSET_MS:{value:'0',label:'补词时间校正',help:'单位为毫秒，正数延后、负数提前，例如 500 延后半秒。只调整补充歌词。'},
+  FETCH_ARTWORK_COLOR:{value:'true',label:'读取封面配色',help:'缺少配色时联网取色。关闭后使用已缓存配色或中性灰。'},
+  MEMORY_MODE:{value:'standard',label:'缓存容量',help:'standard 最多 128 条、64,000 字符，compact 最多 64 条、32,000 字符。'},
+  PREFERRED_SOURCE:{value:'auto',label:'优先歌词源',help:'备用歌词源设为 auto 时，可填写一个来源代码优先查询，其他来源继续尝试。'},
 };
+export const surgeDefaults=Object.fromEntries(Object.entries(settings).map(([name,{value}])=>[name,value]));
+const overview=[
+  '适用 Surge 6 的 iPhone、iPad 和 Mac。',
+  '1. 同步补词。Spotify 缺词时，从备用来源查找匹配歌词。',
+  '2. 歌词翻译。中文原词保留，其他语言可翻译。',
+  '3. 手机正文限量。过大的响应由 Spotify 原样接收。',
+  '4. Mac 逐行双语。在可兼容的歌词中同时显示原词和译文。',
+  '使用时需开启 Surge 的 HTTPS 解密。',
+].join('　');
 
 const host=String.raw`^https://(?:spclient\.wg|[a-z0-9-]+-spclient)\.spotify\.com(?::443)?/`;
 const lyrics=String.raw`color-lyrics/v2/track/[0-9A-Za-z]{22}(?:/image/[^?#\s]+)?/?`;
@@ -25,17 +44,20 @@ const pattern=paths=>host+'(?:'+paths.join('|')+String.raw`)(?:\?.*)?$`;
 export function createSurgeModule(scriptPath=name=>runtimeURL(runtimeDir+name)) {
   const parameters=Object.entries(surgeDefaults).map(([name,value])=>name+':'+value).join(',');
   const args=Object.keys(surgeDefaults).map(name=>name+'={{{'+name+'}}}').join('&');
+  // Surge displays one description for the entire parameter table.
+  const help=Object.entries(settings).map(([name,{value,label,help}],index)=>
+    `${index+1}. ${label}（${name}，默认 ${value}）${help}`);
   const response=(tag,paths,script,size,timeout,platform)=>
     `VerseLyrics-${tag} = type=http-response,pattern=${pattern(paths)},script-path=${scriptPath(script)},requires-body=true,binary-body-mode=true,max-size=${size},timeout=${timeout},argument="${args}",engine=webview #!${platform}-ONLY`;
   return [
     '#!name=SpotifyLyrics',
-    '#!desc=Surge 6 · 同步补词与翻译 · 中文原词保留 · iPhone 正文限量 · Mac 逐行双语',
-    '#!version=2026.11.30',
+    '#!desc='+overview,
+    '#!version='+surgeVersion,
     '#!author=Horatio Xu',
     '#!homepage=https://github.com/hhhoratioxu/Spotify-Plugin/blob/dev/Surge/Docs/SpotifyLyrics.md',
     "#!requirement=SYSTEM == 'iOS' || SYSTEM == 'macOS'",
     '#!arguments='+parameters,
-    '#!arguments-desc=目标语言默认 zh-CN，繁体使用 zh-TW。其他参数请参考模块主页。',
+    '#!arguments-desc='+['true 表示开启，false 表示关闭。',...help].join('　'),
     '',
     '[Script]',
     `VerseLyrics-Request = type=http-request,pattern=${pattern([lyrics,track,scroll,...startup])},script-path=${scriptPath(names.request)},timeout=3,argument="${args}",engine=jsc`,
@@ -60,11 +82,11 @@ export function writeLocalSurgePackage(directory=join(root,'build/surge6/Spotify
   for (const name of Object.values(names)) copyFileSync(join(root,runtimeDir,name),join(directory,localPath,name));
   writeFileSync(join(directory,'SpotifyLyrics.sgmodule'),createSurgeModule(name=>localPath+name));
   writeFileSync(join(directory,'INSTALL.txt'),[
-    'SpotifyLyrics · Surge 6 · 2026.11.30',
+    'SpotifyLyrics · Surge 6 · '+surgeVersion,
     '',
     '将 SpotifyLyrics.sgmodule 与 script 文件夹放到 Surge 当前配置文件的目录，保留 script/SpotifyLyricsSurge6/ 结构。',
     '启用模块 SpotifyLyrics。使用已信任的 Surge CA 证书并开启 HTTPS 解密，再打开 Spotify。',
-    '模块参数 TARGET_LANGUAGE 默认为 zh-CN。选择 zh-TW 可显示繁体译文。',
+    '模块内列出了每个设置的用途和默认值。TARGET_LANGUAGE 默认为 zh-CN，填 zh-TW 可显示繁体译文。',
     '',
   ].join('\n'));
   return directory;
