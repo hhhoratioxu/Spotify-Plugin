@@ -2,15 +2,15 @@
   "configuration": "2026.11.20-dev",
   "versionDate": "2026-11-20 22:05:15",
   "core": "3.2.2",
-  "patch": "ios-body-admission-and-track-json",
+  "patch": "surge6-native-lyrics",
   "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-  "runtimeCommit": "3e9b871ff062095479de6b13700522f088102b55",
+  "runtimeCommit": "7dfd80325494bd8fa119bc7b384b552512375a3b",
   "baseline": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
   "macSource": "9f7399dda1279689d2436e981a547b1ea45513b3",
   "profile": {
     "path": "Loon/script/SpotifyLyrics.lpx",
     "bytes": 16192,
-    "sha256": "e9b8ac8b518f9216931abd9a44e0a07873dfbd65ddc09321ca734d6da1f53ce5"
+    "sha256": "d15233150bf102b70edf20de0fee8ad71570b6631b51a6dce9a2de2f297d3b32"
   },
   "mobileRuntimeChanged": true,
   "iosPeakAcceptance": "unverified",

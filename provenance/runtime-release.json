@@ -2,10 +2,10 @@
   "schema": 1,
   "repository": "hhhoratioxu/Spotify-Plugin",
   "core": "3.2.2",
-  "revision": "3e9b871ff062095479de6b13700522f088102b55",
-  "patch": "ios-body-admission-and-track-json",
-  "purpose": "Spotify-Plugin Dev Loon mobile body admission and validated track JSON",
-  "previousRuntimeRevision": "997dcb3aad3fb988d41cbe9dcbd05b82128054b9",
+  "revision": "7dfd80325494bd8fa119bc7b384b552512375a3b",
+  "patch": "surge6-native-lyrics",
+  "purpose": "Surge 6 binary scripts, decoded body limits and desktop lyric presentation",
+  "previousRuntimeRevision": "3e9b871ff062095479de6b13700522f088102b55",
   "artifacts": [
     {
       "path": "Egern/script/SpotifyLyrics/NOTICE-UNICODE.txt",
@@ -89,18 +89,18 @@
     },
     {
       "path": "Surge/script/SpotifyLyrics.Entry.js",
-      "bytes": 31113,
-      "sha256": "dfd5b3da07e120c66f4c8e1b9af3f105cfcbde008c7a30a0ff4f25ac0dbfe672"
+      "bytes": 36445,
+      "sha256": "3b54c0d89fc6ab2b9c797ec0c6b932a77bd9c659aa0f081729ad7401c7b66ea7"
     },
     {
       "path": "Surge/script/SpotifyLyrics.js",
-      "bytes": 103741,
-      "sha256": "6fe4e77fbfe586bb68c32f727c7e4fbd345361df77338ec6d4137c0343f98877"
+      "bytes": 120177,
+      "sha256": "6633287c2ee71a1665260529982809edc217e89ad595bfeac80897188a02c192"
     },
     {
       "path": "Surge/script/SpotifyLyrics.Request.js",
-      "bytes": 4697,
-      "sha256": "5c0728f789804d0bb291c39140d14b1d7006fd5125847e2778cff2a317fff07d"
+      "bytes": 4707,
+      "sha256": "0a31040860b0108bf6daf238a9a1c6a8d0ab2ed31a7e79a8a19fae5fdf81a65a"
     }
   ]
 }

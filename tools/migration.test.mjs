@@ -6,6 +6,7 @@ import {sourceBuffer, verifySnapshots} from './source-snapshot.mjs';
 import {setDisplayName} from './display-name.mjs';
 import {relocateProfile} from './runtime-release.mjs';
 import {createProfile} from '../Loon/Development/SpotifySubscription20261114/build-subscription.mjs';
+import {createSurgeModule} from './surge-module.mjs';
 const root = new URL('../', import.meta.url);
 test('all exported source objects verify locally', () => assert.equal(verifySnapshots(), 191));
 test('historical commit names never fall back to parent Git or arbitrary files', () => {
@@ -22,7 +23,7 @@ test('native entries preserve compatibility while Loon uses the concise numbered
     const old=readFileSync(new URL('provenance/compatibility/'+p,root),'utf8');
     const expected=relocateProfile(setDisplayName(old,client));
     const actual=readFileSync(new URL(p,root),'utf8');
-    assert.equal(actual,client==='Loon'?createProfile():expected);
+    assert.equal(actual,{Loon:createProfile,Surge:createSurgeModule}[client]?.() ?? expected);
   }
 });
 test('display naming leaves protocol markers and cache identity intact', () => {

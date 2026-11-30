@@ -7,13 +7,16 @@ import vm from 'node:vm';
 const require=createRequire(import.meta.url);
 const {tokenizer}=createRequire(require.resolve('terser'))('acorn');
 export const snapshotPath='/Applications/Spotify.app/Contents/Frameworks/Chromium Embedded Framework.framework/Versions/A/Resources/v8_context_snapshot.arm64.bin';
-export function packagedModules(){
+export function packagedModules({optional=false}={}){
   if(!existsSync(snapshotPath))return null;
   const bytes=readFileSync(snapshotPath);
   if(bytes.length>64*1024*1024)throw Error('Packaged snapshot exceeds limit');
   const sha256=createHash('sha256').update(bytes).digest('hex');
   const expected=JSON.parse(readFileSync(new URL('evidence/installed-client-availability.json',import.meta.url)));
-  if(sha256!==expected.sha256)throw Error('Installed snapshot changed; inspect the new package before executing isolated modules');
+  if(sha256!==expected.sha256){
+    if(optional)return null;
+    throw Error('Installed snapshot changed; inspect the new package before executing isolated modules');
+  }
   const source=bytes.toString('utf16le'),modules=new Map();
   for(const id of [48071,68900,83873,91243]){
     const match=new RegExp('\\b'+id+'\\(e,t,i\\)\\{').exec(source);

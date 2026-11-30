@@ -1,11 +1,11 @@
 {
   "core": "3.2.2",
-  "patch": "ios-body-admission-and-track-json",
+  "patch": "surge6-native-lyrics",
   "displayName": "SpotifyLyrics",
   "inputs": "maintained src/build.mjs and shared core; local source snapshots for historical diagnostics; no parent Git lookup",
   "network": "none",
   "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-  "runtimeCommit": "3e9b871ff062095479de6b13700522f088102b55",
+  "runtimeCommit": "7dfd80325494bd8fa119bc7b384b552512375a3b",
   "subscriptionURLsChanged": true,
   "artifacts": [
     {
@@ -90,24 +90,24 @@
     },
     {
       "path": "Surge/script/SpotifyLyrics.Entry.js",
-      "bytes": 31113,
-      "sha256": "dfd5b3da07e120c66f4c8e1b9af3f105cfcbde008c7a30a0ff4f25ac0dbfe672"
+      "bytes": 36445,
+      "sha256": "3b54c0d89fc6ab2b9c797ec0c6b932a77bd9c659aa0f081729ad7401c7b66ea7"
     },
     {
       "path": "Surge/script/SpotifyLyrics.js",
-      "bytes": 103741,
-      "sha256": "6fe4e77fbfe586bb68c32f727c7e4fbd345361df77338ec6d4137c0343f98877"
+      "bytes": 120177,
+      "sha256": "6633287c2ee71a1665260529982809edc217e89ad595bfeac80897188a02c192"
     },
     {
       "path": "Surge/script/SpotifyLyrics.Request.js",
-      "bytes": 4697,
-      "sha256": "5c0728f789804d0bb291c39140d14b1d7006fd5125847e2778cff2a317fff07d"
+      "bytes": 4707,
+      "sha256": "0a31040860b0108bf6daf238a9a1c6a8d0ab2ed31a7e79a8a19fae5fdf81a65a"
     }
   ],
   "sourceInputs": [
     {
       "path": "src/build.mjs",
-      "sha256": "f40a09f009debbda097a32ca18506d6656a565ca1c96f1db05f0621cac12e6ae"
+      "sha256": "a43c0e7e5b130161b71c302d8b881d0f1d8a54466dab80e1e4bb74ffaeba7dae"
     },
     {
       "path": "src/spotify-lyrics.js",
@@ -143,7 +143,7 @@
     },
     {
       "path": "tools/mac-runtime.mjs",
-      "sha256": "22f374faa207a23574d5c33730486edb33d7831171813183cfbdd3d379c61ab1"
+      "sha256": "4cbaee4a0b29214b45c2381836041f632674692049d1039ea639905e98d90821"
     },
     {
       "path": "tools/mac-metadata-cache.mjs",

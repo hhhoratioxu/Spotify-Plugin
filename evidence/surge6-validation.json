@@ -1,0 +1,34 @@
+{
+  "recordedAt": "2026-11-30T15:54:23.651698+00:00",
+  "scope": "Synthetic profiles resolved from the verified local module; no user profile or credentials",
+  "parser": "https://manual.nssurge.com/tools/profile-validation.html",
+  "parserVersion": "6012000",
+  "checks": [
+    {
+      "profile": "conditional",
+      "valid": true
+    },
+    {
+      "profile": "IOS",
+      "valid": true
+    },
+    {
+      "profile": "MACOS",
+      "valid": true
+    },
+    {
+      "profile": "IOS-ZH-TW",
+      "valid": true
+    }
+  ],
+  "moduleVersion": "2026.11.30",
+  "moduleSHA256": "945df1d2c5be97f5e9167a896a23562194f16b657c727a12017263f55dd34c93",
+  "runtimeRevision": "7dfd80325494bd8fa119bc7b384b552512375a3b",
+  "archive": {
+    "bytes": 75687,
+    "sha256": "05444e2bd9e17881098013a788862e6355bb0ebbd6311048f17c4203d2ab087a",
+    "verifiedFiles": 5
+  },
+  "nativePlaybackTested": false,
+  "nativeIOSPeakBytes": null
+}

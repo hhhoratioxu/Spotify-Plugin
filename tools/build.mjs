@@ -7,6 +7,7 @@ import {setDisplayName} from './display-name.mjs';
 import {verifySnapshots} from './source-snapshot.mjs';
 import {relocateProfile,runtimeRelease,verifyRuntimeArtifacts} from './runtime-release.mjs';
 import {compileRuntime} from './compile-runtime.mjs';
+import {createSurgeModule} from './surge-module.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -23,7 +24,8 @@ for(const pin of runtimeRelease.artifacts){
 for(const item of manifest.artifacts){
   const path=join(root,item.path);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,readFileSync(join(stage,'runtime',item.path)));
 }
-for(const [client,extension] of Object.entries({Surge:'sgmodule',Egern:'yaml',QuantumultX:'conf',Shadowrocket:'sgmodule'})){
+writeFileSync(join(root,'Surge/script/SpotifyLyrics.sgmodule'),createSurgeModule());
+for(const [client,extension] of Object.entries({Egern:'yaml',QuantumultX:'conf',Shadowrocket:'sgmodule'})){
   const path=client+'/script/SpotifyLyrics.'+extension;
   writeFileSync(join(root,path),relocateProfile(setDisplayName(readFileSync(join(root,'provenance/compatibility',path),'utf8'),client)));
 }

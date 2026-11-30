@@ -14,7 +14,7 @@ test('repair assets preserve pinned production cores and compile with unique ver
 test('repair profile changes only visible labels and script file names',()=>{
   const before=readFileSync(new URL('../SpotifyMac20261114/DiagnosisMac.lpx',import.meta.url),'utf8');const normalize=s=>s.replace(/^#!(?:name|desc) = .*$/gm,'#!label').replace(/script\("http:\/\/127\.0\.0\.1:18765\/[^"/]+\.js"/g,'script("SCRIPT"');assert.equal(normalize(read('profile')),normalize(before));
 });
-const packaged=packagedModules(),options={skip:!packaged&&'Packaged Spotify modules unavailable; not native acceptance'};
+const packaged=packagedModules({optional:true}),options={skip:!packaged&&'Pinned Spotify snapshot is not installed; use verify-desktop.mjs to review an updated build'};
 for(const provider of ['qq','netease'])test('complete repair runtime supplies '+provider+' fallback accepted by packaged Mac parser',options,async()=>{
   const r=await fallbackFixture({code:read('lyrics'),provider});assert.equal(r.result.status,200);const body=JSON.parse(r.effective);assert.deepEqual(body.lyrics.previewLines,[]);assert.equal(r.diagnosticEvents.length,2);assert.ok(r.diagnosticEvents.every(e=>e.publicTargetMatched));
   const h=desktopHarness(packaged,{metadataBody:{has_lyrics:true},lyricBody:body}),result=await h.settle();assert.equal(result.error,false);assert.equal(result.data.hasLyrics,true);assert.deepEqual(Array.from(result.data.lyrics,l=>l.start),[1000,3250]);

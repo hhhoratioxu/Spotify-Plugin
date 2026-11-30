@@ -21,7 +21,7 @@ node --test Loon/Development/SpotifyMacMetadata20261114/candidate.test.mjs
 
 另有 `mac-fallback-compat.mjs` 隔离候选：实际桌面模块91243直接调用 previewLines.map，而3.2.2自建补词结果没有该字段。固定运行核心在 QQ/网易夹具下输出200后，原桌面模块会抛 TypeError。候选仅在原404或严格确认原200为零行、无预览/权限标记，且原核心已成功生成自有来源歌词时，插入空 previewLines 数组；保留所有词、时间、未知数字/字段及网络调用次数。原200有词、权限提示、来源失败、畸形和未知结构均不补字段。它未接入正式脚本。
 
-`desktop-modules.mjs` 只从签名程序包读取已核对哈希的四个模块，在 Node VM 中执行，React/query/transport 均为桩；不执行应用、不读取用户资料、不写出第三方模块文本。`evidence/desktop-contract.json` 与 desktop-chain.test.mjs 记录实际消费端契约。若程序包更新则失败并要求重新核对；无程序包的环境明确跳过相关测试。
+`desktop-modules.mjs` 只从签名程序包读取已核对哈希的四个模块，在 Node VM 中执行，React/query/transport 均为桩。不执行应用、不读取用户资料、不写出第三方模块文本。`evidence/desktop-contract.json` 与 desktop-chain.test.mjs 记录实际消费端契约。仓库回归遇到未安装或未核对的程序包会明确跳过这组快照测试。单独运行 `verify-desktop.mjs` 时，哈希不符会中止并要求核对新程序包。
 
 当前用户已另行批准原B配对诊断，主聊天要求将其日志收窄为严格五字段，见 [严格B记录](../SpotifyMac20261114/strict/README.md)。UI窗口随后因星巴克任务撤回，尚未开测。B不部署本目录修复候选，也不自动执行C0。
 

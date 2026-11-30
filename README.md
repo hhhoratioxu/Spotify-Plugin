@@ -13,7 +13,7 @@
 | 客户端 | 订阅 / 导入文件 | 说明 |
 | --- | --- | --- |
 | Loon | [SpotifyLyrics.lpx](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Loon/script/SpotifyLyrics.lpx) | iPhone / iPad 默认 `mobile`，Mac 选择 `macOS` |
-| Surge | [SpotifyLyrics.sgmodule](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) | Surge 模块 |
+| Surge | [SpotifyLyrics.sgmodule](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) | [Surge 6 安装与设置](Surge/Docs/SpotifyLyrics.md) |
 | Egern | [SpotifyLyrics.yaml](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Egern/script/SpotifyLyrics.yaml) | Egern 插件 |
 | Quantumult X | [SpotifyLyrics.conf](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/QuantumultX/script/SpotifyLyrics.conf) | Quantumult X 重写 |
 | Shadowrocket | [SpotifyLyrics.sgmodule](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Shadowrocket/script/SpotifyLyrics.sgmodule) | Shadowrocket 模块 |
@@ -46,6 +46,7 @@ npm run check:independent
 构建使用本仓库 `src/`、锁定依赖和经过 SHA-256 核验的来源快照，不读取父 Proxy 的 Git 对象。`check:independent` 会在仓库之外、无 Git 数据库的临时目录重新安装依赖、构建并回归，不启动客户端或播放音乐。
 
 - `src/`：当前维护源码，来自已恢复的工作基线。
+- `node tools/surge-module.mjs` 生成带固定脚本的 Surge 6 本地安装文件，输出到 `build/surge6/`。
 - `history/3.2.2/`：125 个原始历史文件，字节保持不变。
 - 各客户端 `script/`：实际安装入口与运行脚本；`Docs/` 保存原生适配说明。
 - `Loon/Development/`、`evidence/`：Mac 适配、离线测试、内存工具与实测记录，诊断不会自动部署。
