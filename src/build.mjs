@@ -143,7 +143,7 @@ const providerNames = ['conversionEqual','comparisonHan','hanTables','hanPlane0'
   'artistLabels','artists','metadataArtist','latinArtistName','asianArtistName','bilingualArtistPair','bilingualArtistNames','sameArtists','sameCreditGroups','sourceArtistsMatch','sourceArtistCredits','artistKey','sourceArtistName',
   'recordingTitle','sourceTitleMatches','matches','sourceCandidates','alternateVersion','sourceSearch','lyricBase64',
   'kugouCandidates','kugouLyrics','kuwoCandidates','kuwoLyrics','ovhCandidate','ovhLyrics','entities','lrc',
-  'fallbackDoc','withSourceTranslation','simplifiedSourceLine','matchedCandidate','qqCandidates','neteaseCandidates','sourceLyrics',
+  'fallbackDoc','withSourceTranslation','simplifiedSourceLine','matchedCandidate','qqCandidates','neteaseArtistAliasesMatch','neteaseCandidates','sourceLyrics',
   'sourceHintKey','sourceOrder','linkedSpotifyRecording','compatibleTitleAlias','verifiedRecordingCredits','recordingCredits','backup','spotifyHeaders','cacheMetadata','metadata','publicMetadata','publicTrackIdentity','localizedSearchMetadata'];
 const extracted = extractFunctions(lyrics,providerNames);
 const providerDefinitions = extracted.definitions; lyrics = extracted.source;

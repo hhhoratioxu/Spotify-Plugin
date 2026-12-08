@@ -25,7 +25,7 @@ const EXTENDED_URL = new RegExp("^https://(" + HOST + ")(?::443)?/extended-metad
 const SCROLL_URL = new RegExp("^https://(" + HOST + ")(?::443)?/scrollsita/v1/scroll/spotify(?::|%3[aA])track(?::|%3[aA])([0-9A-Za-z]{22})/?(?:\\?.*)?$");
 const LANGUAGES = ["zh-CN", "zh-TW", "en", "ja", "ko", "fr", "de", "es", "pt", "it", "ru", "ar", "hi", "id", "vi", "th", "tr", "nl", "pl", "sv", "uk", "he", "fa", "ms", "el"];
 const SOURCES = { lrclib: "LRCLIB", qq: "QQ 音乐", netease: "网易云音乐", kugou: "酷狗音乐", kuwo: "酷我音乐", lyricsovh: "lyrics.ovh" };
-const SOURCE_REVISION = 11;
+const SOURCE_REVISION = 12;
 const SOURCE_REQUEST_LIMIT = 12;
 const SOURCE_BYTE_LIMIT = 256 * 1024;
 const NEW_SOURCE_LIMIT = 96 * 1024;
@@ -1234,7 +1234,7 @@ function matches(meta, candidate) {
     sourceArtistsMatch(meta,candidate.artists) &&
     Number.isFinite(candidate.duration) && Math.abs(meta.duration - candidate.duration) <= 2;
 }
-function sourceCandidates(meta, records, metadataOf, sameEvidence) {
+function sourceCandidates(meta, records, metadataOf, options) {
   const exact = [], equivalent = [];
   const referenceArtists = meta.artists;
   const title = metadataNormal(recordingTitle(meta.title)), singer = JSON.stringify(artists(referenceArtists));
@@ -1244,7 +1244,8 @@ function sourceCandidates(meta, records, metadataOf, sameEvidence) {
     if (!goodObject(record)) continue;
     let candidate; try { candidate = metadataOf(record); } catch { continue; }
     if (!sourceTitleMatches(meta,candidate.title,title) || !Number.isFinite(candidate.duration) ||
-      !(Math.abs(duration - candidate.duration) <= 2) || !sourceArtistsMatch(meta,candidate.artists,singer,referenceArtists)) continue;
+      !(Math.abs(duration - candidate.duration) <= 2)) continue;
+    if (!sourceArtistsMatch(meta,candidate.artists,singer,referenceArtists) && !options?.matchArtistAliases?.(meta,record)) continue;
     if (album && albumKey === metadataNormal(candidate.album)) exact.push(record);
     else if (canRelax && Math.abs(duration - candidate.duration) <= 1 && !alternateVersion(candidate.album)) equivalent.push(record);
   }
@@ -1255,7 +1256,7 @@ function sourceCandidates(meta, records, metadataOf, sameEvidence) {
   // LRCLIB can repeat the identical timed/plain document across compilations.
   // Only byte-identical lyric evidence plus identical duration resolves that
   // ambiguity. Other providers still require a unique catalog candidate.
-  return equivalent.length > 1 && typeof sameEvidence === "function" && equivalent.every(r => sameEvidence(equivalent[0], r)) ? [equivalent[0]] : [];
+  return equivalent.length > 1 && options?.sameEvidence && equivalent.every(r => options.sameEvidence(equivalent[0], r)) ? [equivalent[0]] : [];
 }
 function alternateVersion(album) { return /(?:\b(?:live|concert|tour|remix|remaster(?:ed)?|acoustic|demo|karaoke|instrumental|cover)\b|现场|現場|演唱会|演唱會|伴奏|翻唱|混音|不插电|不插電|ライブ|ライヴ|リミックス|カバー|インストゥルメンタル|라이브|리믹스|커버|인스트루멘탈)/i.test(clean(album)); }
 function sourceSearch(meta, compact = false) {
@@ -1474,10 +1475,48 @@ async function qqCandidates(ctx,meta,state,headers) {
   if(data.code!==0||!Array.isArray(data.data?.song?.list))throw new Error("qq-format");
   return sourceCandidates(meta,data.data.song.list,s=>({title:s.songname,artists:(s.singer||[]).map(a=>a.name),album:s.albumname,duration:s.interval})).slice(0,2).map(s=>s.songmid).filter(id=>/^[0-9A-Za-z]{1,32}$/.test(id));
 }
+function neteaseArtistAliasesMatch(meta, record) {
+  const credits = record.ar;
+  if (!Array.isArray(credits) || !credits.length || credits.length !== meta.artists.length || credits.length > 32) return false;
+  const groups = [], ids = new Set(), usedNames = new Set();
+  for (const credit of credits) {
+    if (!Number.isSafeInteger(credit?.id) || credit.id <= 0 || ids.has(credit.id)) return false;
+    ids.add(credit.id);
+    // Cloud search puts each translation and alias on its own artist ID.
+    // Song-level alia/tns describe the track, not its performers.
+    const names = new Set([credit.name]);
+    for (const labels of [credit.tns,credit.alias,credit.alia]) {
+      if (labels == null) continue;
+      if (!Array.isArray(labels) || labels.length > 16) return false;
+      for (const label of labels) names.add(label);
+    }
+    const keys = [];
+    for (const name of names) {
+      if (typeof name !== "string" || name.length > 256 || /[\u0000-\u001f\u007f]/.test(name)) return false;
+      const key = metadataArtist(name);
+      if (!key || usedNames.has(key)) return false;
+      if (!keys.includes(key)) keys.push(key);
+    }
+    groups.push(keys);
+    for (const key of keys) usedNames.add(key);
+  }
+  return sameCreditGroups(bilingualArtistNames(meta.artists,false),groups) ||
+    (meta.display && sameCreditGroups(bilingualArtistNames(meta.display.artists,false),groups)) ||
+    sameCreditGroups(meta.catalog?.groups,groups);
+}
 async function neteaseCandidates(ctx,meta,state,headers) {
   const data = await json(ctx,"https://music.163.com/api/cloudsearch/pc",state,{headers,body:query({s:sourceSearch(meta),type:1,limit:15,offset:0})});
   if(data.code!==200||!Array.isArray(data.result?.songs))throw new Error("netease-format");
-  return sourceCandidates(meta,data.result.songs,s=>({title:s.name,artists:(s.ar||[]).map(a=>a.name),album:s.al?.name,duration:s.dt/1000})).slice(0,2).map(s=>s.id).filter(id=>Number.isSafeInteger(id)&&id>0);
+  const songs = sourceCandidates(meta,data.result.songs,s=>({title:s.name,artists:s.ar.map(a=>a.name),album:s.al?.name,duration:s.dt/1000}),
+    {matchArtistAliases:neteaseArtistAliasesMatch});
+  // Two different artists may register the same alias, even on releases
+  // with identical titles, albums and durations. Require one credited roster.
+  const aliasMatch = songs.length > 1 && songs.find(s=>!sourceArtistsMatch(meta,s.ar.map(a=>a.name)));
+  if (aliasMatch) {
+    const ids = aliasMatch.ar.map(a=>a.id);
+    if (!songs.every(s=>s.ar.length === ids.length && ids.every(id=>s.ar.some(a=>a.id === id)))) return [];
+  }
+  return songs.slice(0,2).map(s=>s.id).filter(id=>Number.isSafeInteger(id)&&id>0);
 }
 async function sourceLyrics(ctx, provider, meta, state) {
   if (!goodObject(meta) || !clean(meta.title) || str(meta.title).length > 1024 || str(meta.album).length > 1024 ||
@@ -1491,8 +1530,9 @@ async function sourceLyrics(ctx, provider, meta, state) {
     function lrclibDocument(meta, records, verified = false) {
       const available = records.filter(r => goodObject(r) && r.instrumental !== true && (clean(r.syncedLyrics) || clean(r.plainLyrics)));
       let plain = null;
-      const candidates = verified ? available : sourceCandidates(meta, available, lrclibMetadata,
-        (a,b) => a.duration === b.duration && (clean(a.syncedLyrics) ? a.syncedLyrics === b.syncedLyrics : !clean(b.syncedLyrics) && a.plainLyrics === b.plainLyrics));
+      const candidates = verified ? available : sourceCandidates(meta, available, lrclibMetadata, {
+        sameEvidence:(a,b) => a.duration === b.duration && (clean(a.syncedLyrics) ? a.syncedLyrics === b.syncedLyrics : !clean(b.syncedLyrics) && a.plainLyrics === b.plainLyrics)
+      });
       for (const r of candidates) {
         const doc = fallbackDoc("lrclib", str(r.syncedLyrics), str(r.plainLyrics));
         if (!doc) continue;

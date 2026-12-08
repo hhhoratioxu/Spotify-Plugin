@@ -250,6 +250,78 @@ for(const provider of ['qq','netease']) for(const platform of ['iOS','macOS']) t
   assert.equal(output.maxActive,1);
 });
 
+// The public catalog lists a Japanese artist name and its Chinese and Latin
+// aliases on the same artist ID. Lyric text below is a synthetic fixture.
+const utada={id:18122,name:'宇多田ヒカル',tns:['宇多田光'],alias:['Hikaru Utada'],alia:['Hikaru Utada']};
+const firstLove={id:22786083,name:'First Love',ar:[utada],al:{name:'First Love'},dt:257893};
+async function neteaseLookup(artists,songs,platform='iOS') {
+  const {store}=runEntry({...meta,name:'First Love',artist:artists.map(name=>({name})),album:{name:'First Love'},duration:257293,external_ids:{}},
+    {client:'Surge',surgeSystem:platform});
+  return fallback(store,target=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {status:404,body:''};
+    assert.equal(url.hostname,'music.163.com');
+    if(url.pathname==='/api/cloudsearch/pc') return {body:JSON.stringify({code:200,result:{songs}})};
+    assert.equal(url.pathname,'/api/song/lyric');
+    return {body:JSON.stringify({code:200,lrc:{lyric:'[00:01.00]一盏灯\n[00:03.50]两扇窗'}})};
+  },{surgeSystem:platform,format:'protobuf',env:{...noTranslation,FALLBACK_PROVIDER:'netease'}});
+}
+
+for(const platform of ['iOS','macOS']) test(platform+' matches NetEase Japanese credits and their registered Chinese and English names',async()=>{
+  const songs=[
+    {...firstLove,id:1,name:'First Love (2022 Mix)'},
+    {...firstLove,id:2,ar:[utada,{id:19,name:'David Sanborn'}]},
+    {...firstLove,id:3,ar:[{id:20,name:'A Different Singer'}]},
+    firstLove,
+  ];
+  for(const name of ['Hikaru Utada','宇多田光','宇多田ヒカル']) {
+    const out=await neteaseLookup([name],songs,platform);
+    assert.equal(out.result.status,200,name);
+    assert.deepEqual(parseDocument(out.bytes,'application/x-protobuf').words,['一盏灯','两扇窗']);
+    assert.deepEqual(out.calls.map(c=>new URL(c.url).pathname),['/api/cloudsearch/pc','/api/song/lyric']);
+    assert.equal(new URL(out.calls[1].url).searchParams.get('id'),String(firstLove.id));
+  }
+});
+
+test('NetEase aliases keep one artist per credit across reordered duets',async()=>{
+  const guest={id:42,name:'두리',alia:['River Lee']};
+  const out=await neteaseLookup(['River Lee','宇多田光'],[{...firstLove,ar:[utada,guest]}]);
+  assert.equal(out.result.status,200);
+  assert.equal(out.calls.length,2);
+});
+
+test('NetEase rejects missing or ambiguous artist evidence and different recordings',async()=>{
+  const guest={id:42,name:'두리',alias:['River Lee']};
+  for(const [reason,names,song] of [
+    ['uncredited guest',['宇多田光'],{ar:[utada,guest]}],
+    ['missing guest',['宇多田光','River Lee'],{ar:[utada]}],
+    ['duplicate artist ID',['宇多田光','River Lee'],{ar:[utada,{...guest,id:utada.id}]}],
+    ['shared alias',['宇多田光','River Lee'],{ar:[utada,{...guest,tns:['宇多田光']}]}],
+    ['missing artist ID',['宇多田光'],{ar:[{...utada,id:0}]}],
+    ['alias on song only',['宇多田光'],{ar:[{id:42,name:'Another Singer'}],alia:['宇多田光']}],
+    ['untyped artist alias',['宇多田光'],{ar:[{id:42,name:'Another Singer',alias:'宇多田光'}]}],
+    ['overlong artist alias list',['宇多田光'],{ar:[{...utada,alias:Array(40).fill('extra')}]}],
+    ['live recording',['宇多田光'],{name:'First Love (Live)'}],
+    ['different duration',['宇多田光'],{dt:261123}],
+  ]) {
+    const out=await neteaseLookup(names,[{...firstLove,...song}]);
+    assert.equal(out.result.status,undefined,reason);
+    assert.ok(!out.calls.some(c=>new URL(c.url).pathname==='/api/song/lyric'),reason);
+  }
+});
+
+test('NetEase checks conflicting artist IDs across otherwise identical search results',async()=>{
+  const name='Hikaru Utada';
+  const duplicate={...firstLove,id:22786084};
+  const sameArtist=await neteaseLookup([name],[firstLove,duplicate]);
+  assert.equal(sameArtist.result.status,200);
+  for(const other of [{id:77,name:'Another Singer',alias:[name]},{id:77,name}]) {
+    const out=await neteaseLookup([name],[{...duplicate,ar:[other]},firstLove]);
+    assert.equal(out.result.status,undefined);
+    assert.ok(!out.calls.some(c=>new URL(c.url).pathname==='/api/song/lyric'));
+  }
+});
+
 test('an English-only list can match after the album signature and Chinese list miss',async()=>{
   const {store}=runEntry({...meta,name:'Moon Station',external_ids:{}},{client:'Surge'});
   const output=await fallback(store,target=>{
