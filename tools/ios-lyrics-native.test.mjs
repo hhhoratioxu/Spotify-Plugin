@@ -206,10 +206,24 @@ for (const [label,original,localized,overrides,singers] of [
 test('an unavailable or oversized localized page still permits the exact original recording',async()=>{
   for (const response of [{status:503,body:''},{body:'x'.repeat(49153)},{body:'<html>unavailable</html>'}]) {
     const {store}=runEntry(meta,{client:'Surge'});
-    const output=await fallback(store,target=>new URL(target).hostname==='open.spotify.com'?response:{body:JSON.stringify(sourceRecord(title,originalCredit))});
+    const output=await fallback(store,target=>{
+      const url=new URL(target);
+      if(url.hostname==='open.spotify.com') return response;
+      if(url.pathname==='/api/get') return {status:404,body:'{}'};
+      return {body:JSON.stringify([sourceRecord(title,originalCredit)])};
+    });
     assert.equal(output.result.status,200);
+    assert.equal(output.calls.filter(call=>call.url.includes('open.spotify.com/')).length,1);
     assert.deepEqual(JSON.parse(output.bytes).lyrics.lines.map(l=>l.startTimeMs),times);
   }
+});
+
+test('an exact recording in the source needs one request even with an en-GB system',async()=>{
+  const {store}=runEntry(meta,{client:'Surge'});
+  const output=await fallback(store,()=>({body:JSON.stringify(sourceRecord(title,originalCredit))}));
+  assert.equal(output.result.status,200);
+  assert.equal(output.calls.length,1);
+  assert.equal(new URL(output.calls[0].url).pathname,'/api/get');
 });
 
 test('an English-only list can match after the album signature and Chinese list miss',async()=>{

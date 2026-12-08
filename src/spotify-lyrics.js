@@ -1508,10 +1508,9 @@ async function sourceLyrics(ctx, provider, meta, state) {
     const headers = {"User-Agent":"VerseLyrics/" + VERSION + " (https://github.com/hhhoratioxu/Proxy)"};
     const display = meta.display || meta;
     const details = {track_name:recordingTitle(display.title),artist_name:display.artists.join(" ")};
-    const localCredit = sourceArtistCredits(meta).join(" ");
     // Keep the exact signature query. Reuse the existing list query for a
     // catalog with a different published spelling of the same artist.
-    let plain = null, search = {track_name:recordingTitle(meta.title),artist_name:localCredit};
+    let plain = null, verifiedAlbum = "";
     {
       const direct = await http(ctx, "https://lrclib.net/api/get?" + query({...details,...(clean(meta.album) ? {album_name:meta.album} : {}),duration:meta.duration}), state, {headers,text:true}, true);
       if (direct.status === 200) {
@@ -1526,11 +1525,18 @@ async function sourceLyrics(ctx, provider, meta, state) {
           // For a partial/plain result, scope the one search to this verified
           // candidate's album. Never retain the raw direct response over the
           // search await, fetch an unbounded list, or invent pagination options.
-          if (clean(record.albumName) && record.albumName.length <= 1024) search = {...search,album_name:record.albumName};
+          if (clean(record.albumName) && record.albumName.length <= 1024) verifiedAlbum = record.albumName;
         }
       }
     }
     try {
+      // A successful signature needs no separate public metadata lookup.
+      if (state.loadLocale) {
+        meta = await state.loadLocale();
+        state.deadline = Math.min(state.lookupDeadline,Math.max(state.deadline,Date.now()+1000));
+      }
+      const search = {track_name:recordingTitle(meta.title),artist_name:sourceArtistCredits(meta).join(" ")};
+      if (verifiedAlbum) search.album_name = verifiedAlbum;
       {
         const data = await json(ctx, "https://lrclib.net/api/search?" + query(search), state, {headers});
         if (!Array.isArray(data)) throw new Error("lrclib-format");
@@ -1719,19 +1725,30 @@ async function backup(ctx, meta, state, timedOnly = false) {
   state.attempts = [];
   const sourceBudget = {requests:0,bytes:0}; state.sourceUsage = sourceBudget;
   const lookupDeadline = Math.min(state.deadline - 1200,Date.now() + 7000);
-  let searchMeta = meta;
-  if (ctx.catalogLanguage) {
-    try { searchMeta = await localizedSearchMetadata(ctx,meta,state,sourceBudget,lookupDeadline); }
+  const localeKey = ctx.catalogLanguage && "catalog:"+ctx.catalogLanguage+":"+meta.id;
+  const savedLocale = localeKey && state.cache.get(localeKey);
+  let searchMeta = savedLocale ? localizedSearchMetadata(meta,savedLocale) : meta;
+  let needsLocale = Boolean(localeKey && !savedLocale);
+  async function loadLocale() {
+    if (!needsLocale) return searchMeta;
+    needsLocale = false;
+    state.readSpotifyEmbed = true;
+    try {
+      const local = await publicTrackIdentity(ctx,meta.id,{
+        ...state,sourceBudget,deadline:Math.min(lookupDeadline,Date.now()+1200)
+      });
+      state.cache.put(localeKey,local,86400000);
+      searchMeta = localizedSearchMetadata(meta,local);
+    }
     catch (error) {
-      if (["network-busy","transport-pending","work-superseded"].includes(error.message)) return null;
-      // A failed locale lookup says nothing about whether a source has lyrics.
+      if (["network-busy","transport-pending","work-superseded"].includes(error.message)) throw error;
       state.localeUnavailable = true;
     }
+    return searchMeta;
   }
   const order = sourceOrder(searchMeta,state), providers = timedOnly ? order.filter(p => p !== "lyricsovh") : order;
   const rememberMisses = state.settings.provider === "auto", eligible = rememberMisses ? [] : providers;
-  const missTTL = state.localeUnavailable ? 15000 : 90000;
-  let missUntil = Date.now() + missTTL;
+  let missUntil = Date.now() + 90000;
   if (rememberMisses) for (const provider of providers) {
     const missKey = (timedOnly ? "source-sync-miss:v1:" : "source-miss:v1:") + provider + ":" + meta.id;
     if (state.cache.get(missKey)?.revision === SOURCE_REVISION) {
@@ -1750,14 +1767,18 @@ async function backup(ctx, meta, state, timedOnly = false) {
       const budget = Math.min(2500, Math.max(i === 0 ? 1600 : 250, (lookupDeadline - Date.now()) / (eligible.length - i)));
       const limit = Math.max(1,Math.min(3,SOURCE_REQUEST_LIMIT - sourceBudget.requests - (eligible.length - i - 1)));
       const options = {...state,timedOnly,fastFallback:fast,sourceBudget,lookupDeadline,attemptBudget:{requests:0,limit},deadline:Math.min(lookupDeadline,Date.now() + budget)};
-      let doc = await sourceLyrics(ctx,provider,searchMeta,options);
+      if (needsLocale && provider === "lrclib") options.loadLocale = loadLocale;
+      const firstIdentity = searchMeta;
+      let doc = await sourceLyrics(ctx,provider,firstIdentity,options);
+      if (!doc && needsLocale && sourceBudget.requests + eligible.length-i < SOURCE_REQUEST_LIMIT) await loadLocale();
       // LRCLIB already searches both views. Other services get at most one
       // second spelling per track, leaving at least one request per later source.
       if (!doc && searchMeta.display && !triedDisplay && provider !== "lrclib" &&
-          limit-options.attemptBudget.requests >= 2 && Date.now()+250 < options.deadline) {
+          limit-options.attemptBudget.requests >= 2 && Date.now()+250 < lookupDeadline) {
         triedDisplay = true;
-        const originalSearch = {...meta,display:{title:searchMeta.title,titleKey:metadataNormal(recordingTitle(searchMeta.title)),artists:searchMeta.artists}};
-        doc = await sourceLyrics(ctx,provider,originalSearch,options);
+        const other = firstIdentity === searchMeta ? {...meta,display:{title:searchMeta.title,titleKey:metadataNormal(recordingTitle(searchMeta.title)),artists:searchMeta.artists}} : searchMeta;
+        options.deadline = Math.min(lookupDeadline,Date.now()+budget);
+        doc = await sourceLyrics(ctx,provider,other,options);
       }
       const available = SOURCE_REQUEST_LIMIT - sourceBudget.requests - (eligible.length - i - 1);
       if (!doc && canResolveCredits && !lookedUpCredits && available >= 3 && Date.now() + 1700 < lookupDeadline) {
@@ -1785,7 +1806,7 @@ async function backup(ctx, meta, state, timedOnly = false) {
       }
       state.attempts.push({ provider, result: doc ? "matched" : "no-match" });
       if (!doc && rememberMisses) {
-        const expires = Date.now() + missTTL; missUntil = Math.min(missUntil,expires);
+        const expires = Date.now() + (state.localeUnavailable ? 15000 : 90000); missUntil = Math.min(missUntil,expires);
         state.cache.put((timedOnly ? "source-sync-miss:v1:" : "source-miss:v1:") + provider + ":" + meta.id,{revision:SOURCE_REVISION},0,expires);
       }
       if (doc) {
@@ -1811,6 +1832,7 @@ async function backup(ctx, meta, state, timedOnly = false) {
     if (Date.now() + 250 >= lookupDeadline || sourceBudget.requests >= SOURCE_REQUEST_LIMIT || sourceBudget.bytes >= SOURCE_BYTE_LIMIT) break;
   }
   if (plain) { state.cache.put(key,plain); return unpackLyrics(plain); }
+  if (state.localeUnavailable) missUntil = Math.min(missUntil,Date.now()+15000);
   // A static official response already supplies text. Cache a short, complete
   // no-timeline search separately; never replace it with another plain result,
   // retain a second lyric document or turn transport failures into misses.
@@ -1895,16 +1917,7 @@ async function publicMetadata(ctx,id,state) {
 }
 // Spotify can localize the title and the entire artist credit independently of
 // the lyrics language. Join the two official views by track ID, never by spelling.
-async function localizedSearchMetadata(ctx,meta,state,sourceBudget,deadline) {
-  const key = "catalog:"+ctx.catalogLanguage+":"+meta.id;
-  let local = state.cache.get(key);
-  if (!local) {
-    state.readSpotifyEmbed = true;
-    local = await publicTrackIdentity(ctx,meta.id,{
-      ...state,sourceBudget,deadline:Math.min(deadline,Date.now()+1200)
-    });
-    state.cache.put(key,local,86400000);
-  }
+function localizedSearchMetadata(meta,local) {
   if (local.id !== meta.id || !Number.isFinite(local.duration) || Math.abs(local.duration-meta.duration)>1 ||
       meta.isrc && local.isrc && meta.isrc !== local.isrc || !Array.isArray(local.artists) ||
       local.artists.length !== meta.artists.length || !local.artists.every(name => typeof name === "string" && name.trim() && name.length <= 256) ||
