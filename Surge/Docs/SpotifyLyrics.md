@@ -1,6 +1,8 @@
 # SpotifyLyrics · Surge 6
 
-Surge 6 模块版本为 `2026.12.01`。同一份模块自动按 iPhone、iPad 或 Mac 选择脚本规则。补词、翻译和时间轴使用 [Spotify-Plugin](https://github.com/hhhoratioxu/Spotify-Plugin) 的 3.2.2 核心。
+Surge 6 模块版本为 `2026.12.08`。iPhone、iPad 和 Mac 使用同一份订阅，模块自动选择各平台的规则。将链接添加到「模块」，已有订阅直接刷新。[SpotifyLyrics 统一订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule)
+
+系统或 Spotify 可以继续使用 English (UK)。模块对 Spotify 的单曲和批量曲目资料请求统一指定简体中文（`zh-CN`）。服务仍可能返回原名。现有名称能精准匹配时直接取词；遇到其他写法时，插件按同一首歌的 ID 请求 Spotify 的简体中文公开资料，并核对 URI、时长和完整艺人名单。歌词库收录原名时，也可按原名匹配。曲名涉及现场、混音或翻唱等版本时保留版本区别。译文语言仍由 `TARGET_LANGUAGE` 控制。
 
 中文原词保持，其他语言按目标设置进入翻译。中外文混合句保留中文片段，语言未知的纯汉字保留。Mac 的逐行同步和静态 JSON 歌词可在同一行记录中显示原词和译文。包含逐字时间轴的原词继续使用 Spotify 原有结构。[多语言修复记录](../../docs/translation-2026-11-15.md)
 
@@ -12,7 +14,7 @@ Surge 6 模块版本为 `2026.12.01`。同一份模块自动按 iPhone、iPad �
 
 1. 在 Surge 的「模块」中启用 `SpotifyLyrics`，同一台设备只启用一份歌词处理模块。
 2. 使用已安装且信任的 Surge CA 证书并开启 HTTPS 解密。模块仅加入 `spclient.wg.spotify.com` 和 `*-spclient.spotify.com`。
-3. 重新打开 Spotify。在 Surge 模块详情中可查看功能介绍和版本 `2026.12.01`。
+3. 在 Surge 模块详情中确认版本 `2026.12.08`，再打开 Spotify 的歌词页。无需选择手机版或 Mac 版。
 
 已发布的远程模块可从 [GitHub Dev](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) 加载，实际版本以模块详情为准。远程模块的运行脚本使用固定提交。
 
@@ -47,6 +49,10 @@ Surge 的模块参数页列出了每个选项的中文用途、默认值和常�
 Surge 对解压后的响应应用 `max-size`，超过上限时直接透传。响应脚本使用 WebView。歌词 404 使用支持写入正文的二进制响应脚本，身份匹配成功时才写入补词。请求脚本保留压缩协商，并让播放器状态继续按 Spotify 的缓存策略运行。[Surge 响应脚本](https://manual.nssurge.com/scripting/http-response.html) · [Surge 脚本引擎](https://manual.nssurge.com/scripting/overview.html)
 
 2026-11-30 用 Surge 官方 6.12 配置检查服务核对 iOS 与 Mac 的生效规则，用离线回放验证补词、跨语言艺人、非中文翻译、Mac 双语及超限放行。iPhone 实际播放和整个 Surge VPN 的 40 MB 目标待实机量测。[验证记录](../../evidence/surge6-validation.json)
+
+2026-12-08 用同一曲目的英区英文和简体中文资料核对了《First Love》。Spotify 返回同一个 ID 和时长，艺人名分别为 Hikaru Utada 和宇多田光。Mac 上的 Surge 6.13 收到模拟歌词 404 后，从空缓存开始查询真实 Spotify 和 LRCLIB，取得 35 行有序的同步歌词，桌面预览字段也完整。另一次回放验证已有英文身份可以直接命中来源。运行过程没有播放音乐，Spotify 界面显示和 iPhone 整个 VPN 扩展峰值仍待实机验证。[歌曲](https://open.spotify.com/track/39HrUxcvKF3jtLz7fUDWXc)
+
+额外的公开资料查询仅在需要补词或尝试升级静态歌词时执行。已有名称能精确命中歌词源时可直接返回。同一份公开资料可在有容量的缓存中复用一天。该查询最多读取 48 KiB，使用原有的串行请求预算。Mac 还会记住 Spotify 已确认的曲目信息，即使最初标记有词、随后歌词接口却返回 404，也能用该曲目的身份继续补词。[本次验证记录](../../evidence/surge6-locale-2026-12-08.json)
 
 补充歌词优先保留歌词接口已有的有效配色；没有配色时，读取同一歌曲 Spotify 公开嵌入页的背景色，验证歌曲 ID 与颜色范围。普通句用黑色、高亮句用白色，过暗或过亮的背景在保留色调的基础上调整明度，使生成颜色的普通文字 / 背景对比度至少 3.2:1、高亮文字 / 背景至少 4.8:1；这些数值针对颜色字段，不包含客户端动画或透明度。旧缓存同样在读取时修正，不增加联网和缓存写入。
 

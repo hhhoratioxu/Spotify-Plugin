@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-11-30T16:03:03.004Z",
+  "recordedAt": "2026-12-08T09:24:30.014Z",
   "scope": "Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged",
   "tests": 1011,
   "passed": 1011,

@@ -9,7 +9,7 @@ import {relocateProfile,runtimeRelease,runtimeURL,verifyRuntimeArtifacts} from '
 export const baseline='10049053ce86bd992e3ebb6511ffb28312ba86fb';
 export const macSource='9f7399dda1279689d2436e981a547b1ea45513b3';
 // Subscription update time in Asia/Taipei (UTC+8); fixed for reproducible builds.
-export const versionDate='2026-11-20 22:05:15';
+export const versionDate='2026-12-08 17:16:36';
 export const repo=fileURLToPath(new URL('../../../',import.meta.url));
 const here=fileURLToPath(new URL('.',import.meta.url));
 const sourcePath='Loon/Development/SpotifyMac20261114/';
@@ -111,6 +111,6 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
     writeFileSync(join(here,'artifacts-manifest.json'),JSON.stringify({macSource,baseline,runtimeCommit:runtimeRelease.revision,artifacts},null,2)+'\n');
   }else if(mode==='profile'){
     const revision=process.argv[3],profile=createProfile(revision);writeFileSync(join(repo,'Loon/script/SpotifyLyrics.lpx'),profile);
-    writeFileSync(join(here,'subscription-manifest.json'),JSON.stringify({configuration:'2026.11.20-dev',versionDate,core:'3.2.2',patch:runtimeRelease.patch,runtimeRepository:runtimeRelease.repository,runtimeCommit:revision,baseline,macSource,profile:{path:'Loon/script/SpotifyLyrics.lpx',bytes:Buffer.byteLength(profile),sha256:sha(profile)},mobileRuntimeChanged:true,iosPeakAcceptance:'unverified',macMissingLyricsEntry:'unverified'},null,2)+'\n');
+    writeFileSync(join(here,'subscription-manifest.json'),JSON.stringify({configuration:'2026.12.08-dev',versionDate,core:'3.2.2',patch:runtimeRelease.patch,runtimeRepository:runtimeRelease.repository,runtimeCommit:revision,baseline,macSource,profile:{path:'Loon/script/SpotifyLyrics.lpx',bytes:Buffer.byteLength(profile),sha256:sha(profile)},mobileRuntimeChanged:true,iosPeakAcceptance:'unverified',macMissingLyricsEntry:'unverified'},null,2)+'\n');
   }else throw Error('Usage: node build-subscription.mjs artifacts | profile <full-runtime-commit>');
 }

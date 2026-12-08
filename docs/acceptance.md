@@ -1,5 +1,7 @@
 # 验收状态
 
+2026-12-08 Surge 6 的手机和 Mac 共用一个订阅，补词使用同一 Spotify 曲目的简体中文资料和原名。Mac 的 Surge 6.13 在模拟 404 上从空缓存经真实 Spotify 与 LRCLIB 请求取得《First Love》的 35 行同步歌词。桌面双语与跨语言查找另有自动回放。此次未播放歌曲，Spotify 界面和 iPhone 整扩展低于 40 MB 仍待实机验收。[Surge 验证说明](../Surge/Docs/SpotifyLyrics.md)
+
 2026-11-30 Surge 6 使用本机版式选择 iOS 或 Mac 的正文上限。已核对生效配置语法，并通过模拟 Surge 原生接口的补词、翻译、Mac 双语和超限回归。iPhone 的 VPN 峰值及真实播放待实机量测。[Surge 安装与验证](../Surge/Docs/SpotifyLyrics.md)
 
 2026-11-20 Dev 针对 iPhone 开播时 Loon VPN 断开及补词失败调整。Loon 根据原始响应头选择小批量启动正文，逐曲处理已识别的 JSON 元数据，歌词 404 可直接按响应头进入原有补词。离线回放和独立构建通过。断线及整扩展低于 40 MB 待 iPhone 复测。[修复与回放记录](ios-startup-2026-11-20.md)

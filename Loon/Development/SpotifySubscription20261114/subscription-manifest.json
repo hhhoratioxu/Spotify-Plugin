@@ -1,16 +1,16 @@
 {
-  "configuration": "2026.11.20-dev",
-  "versionDate": "2026-11-20 22:05:15",
+  "configuration": "2026.12.08-dev",
+  "versionDate": "2026-12-08 17:16:36",
   "core": "3.2.2",
-  "patch": "surge6-native-lyrics",
+  "patch": "spotify-catalog-zh-cn",
   "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-  "runtimeCommit": "7dfd80325494bd8fa119bc7b384b552512375a3b",
+  "runtimeCommit": "ae10316e2e0b0632fe4a1f8e8eb644a6c5aec03c",
   "baseline": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
   "macSource": "9f7399dda1279689d2436e981a547b1ea45513b3",
   "profile": {
     "path": "Loon/script/SpotifyLyrics.lpx",
     "bytes": 16192,
-    "sha256": "d15233150bf102b70edf20de0fee8ad71570b6631b51a6dce9a2de2f297d3b32"
+    "sha256": "780856cdb4cb607dd8e7798bd66294be461c38f684b87d86f3fe7c236f651a76"
   },
   "mobileRuntimeChanged": true,
   "iosPeakAcceptance": "unverified",

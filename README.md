@@ -1,6 +1,6 @@
 # Spotify-Plugin
 
-> **Dev 版本 2026-11-20 22:05:15（UTC+8）** 修复 iPhone 的单曲 JSON 补词入口，并减少开播时交给 Loon 脚本的响应正文。补词、跨语言艺人名和翻译通过离线回放。整个 iPhone VPN 扩展低于 40 MB 仍待实机量测。[iPhone 修复与验证](docs/ios-startup-2026-11-20.md)
+**Surge 6 · 2026.12.08**　iPhone、iPad 和 Mac 使用同一个订阅。SpotifyLyrics 按曲目 ID 请求 Spotify 的简体中文资料，用官方曲名和完整艺人署名找词，也能核对设备上显示的原名。系统可以继续使用 English (UK)。中文原词保留，其他语言默认译为简体中文。[统一订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) · [安装与验证](Surge/Docs/SpotifyLyrics.md)
 
 作者：Horatio / [hhhoratioxu](https://github.com/hhhoratioxu)。从原 [Proxy](https://github.com/hhhoratioxu/Proxy) 项目完整迁出的 Spotify 歌词补全与翻译插件，保留已有 **3.2.2** 核心、来源、匹配、时间轴、缓存和各客户端原生适配。
 
@@ -18,7 +18,7 @@
 | Quantumult X | [SpotifyLyrics.conf](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/QuantumultX/script/SpotifyLyrics.conf) | Quantumult X 重写 |
 | Shadowrocket | [SpotifyLyrics.sgmodule](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Shadowrocket/script/SpotifyLyrics.sgmodule) | Shadowrocket 模块 |
 
-使用 Dev 时，刷新上表中的 SpotifyLyrics 订阅，并保持只启用一份 SpotifyLyrics。Loon 详情中的 Version Date 为 `2026-11-20 22:05:15`。[正式版安装入口](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/main/Loon/script/SpotifyLyrics.lpx)
+已使用 Dev 订阅的设备直接刷新现有 SpotifyLyrics。Surge 模块显示 `2026.12.08`，Loon 的 Version Date 为 `2026-12-08 17:16:36`。[Loon 正式版安装入口](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/main/Loon/script/SpotifyLyrics.lpx)
 
 Loon 的插件名称与编号功能描述保持现有 WeatherKit 风格。五个入口的运行脚本均固定到新仓库的完整 Git 提交，哈希见 [runtime-release.json](provenance/runtime-release.json)，不再向旧 Proxy 下载运行脚本。
 

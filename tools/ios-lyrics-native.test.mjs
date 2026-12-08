@@ -226,6 +226,30 @@ test('an exact recording in the source needs one request even with an en-GB syst
   assert.equal(new URL(output.calls[0].url).pathname,'/api/get');
 });
 
+for(const provider of ['qq','netease']) for(const platform of ['iOS','macOS']) test(platform+' '+provider+' retries the same recorded track with Chinese names after an English miss',async()=>{
+  const {store}=runEntry({...meta,name:'Night Ferry',artist:[{name:'River Song'}],external_ids:{}},{client:'Surge',surgeSystem:platform});
+  const phases=[];
+  const output=await fallback(store,(target,options)=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') {phases.push('locale');return {body:embed('夜渡',['江声'])};}
+    if(url.pathname.includes('cloudsearch') || url.pathname.includes('/soso/')) {
+      const query=provider==='qq'?url.searchParams.get('w'):new URLSearchParams(options.body).get('s');
+      const localized=query==='夜渡 江声';phases.push(localized?'Chinese search':'original search');
+      const song=provider==='qq'?{songmid:'Fixture',songname:'夜渡',singer:[{name:'江声'}],albumname:meta.album.name,interval:180}:
+        {id:42,name:'夜渡',ar:[{name:'江声'}],al:{name:meta.album.name},dt:180000};
+      const matches=localized?[song]:[];
+      return {body:JSON.stringify(provider==='qq'?{code:0,data:{song:{list:matches}}}:{code:200,result:{songs:matches}})};
+    }
+    phases.push('lyrics');
+    const lyric='[00:01.00]一盏灯\n[00:03.50]两扇窗';
+    return {body:JSON.stringify(provider==='qq'?{code:0,lyric}:{code:200,lrc:{lyric}})};
+  },{surgeSystem:platform,format:'protobuf',env:{...noTranslation,FALLBACK_PROVIDER:provider}});
+  assert.equal(output.result.status,200);
+  assert.deepEqual(parseDocument(output.bytes,'application/x-protobuf').words,['一盏灯','两扇窗']);
+  assert.deepEqual(phases,['original search','locale','Chinese search','lyrics']);
+  assert.equal(output.maxActive,1);
+});
+
 test('an English-only list can match after the album signature and Chinese list miss',async()=>{
   const {store}=runEntry({...meta,name:'Moon Station',external_ids:{}},{client:'Surge'});
   const output=await fallback(store,target=>{

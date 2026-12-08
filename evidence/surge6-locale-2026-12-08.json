@@ -1,0 +1,104 @@
+{
+  "version": "2026.12.08",
+  "runtime": "ae10316e2e0b0632fe4a1f8e8eb644a6c5aec03c",
+  "moduleSHA256": "d0e0fe4f46b5f8e15427d50fcab0bc744bd630c81ab7847bbe8d12699997f3d5",
+  "macSurgeVersion": "Surge 6.13.0 (13000)",
+  "profilesChecked": [
+    "conditional",
+    "IOS",
+    "MACOS"
+  ],
+  "song": "39HrUxcvKF3jtLz7fUDWXc",
+  "trigger": "Synthetic missing lyrics (404) in the installed Mac Surge script evaluator. No account, production storage, Spotify playback or UI used.",
+  "mobileHostPeakBytes": null,
+  "nativeMacSpotifyUI": false,
+  "cases": {
+    "realSpotifyChineseIdentityAndSyntheticLyricSource": {
+      "system": "macOS",
+      "officialCN": true,
+      "localHTTPStatus": 200,
+      "chineseQuery": true,
+      "status": 200,
+      "lines": [
+        "1000",
+        "3500"
+      ],
+      "preview": true
+    },
+    "cachedEnglishIdentityWithLiveLyricSource": {
+      "system": "macOS",
+      "officialCN": false,
+      "statuses": [
+        [
+          "lrclib-get",
+          200
+        ]
+      ],
+      "status": 200,
+      "lineCount": 33,
+      "synced": true,
+      "monotonic": true,
+      "preview": true,
+      "provider": "lrclib"
+    },
+    "emptyCacheWithLiveSpotifyAndLyricSource": {
+      "system": "macOS",
+      "officialCN": true,
+      "statuses": [
+        [
+          "spotify",
+          200
+        ],
+        [
+          "lrclib-get",
+          200
+        ]
+      ],
+      "status": 200,
+      "lineCount": 35,
+      "synced": true,
+      "monotonic": true,
+      "preview": true,
+      "provider": "lrclib"
+    }
+  },
+  "recordedAt": "2026-12-08T09:24:30.059358+00:00",
+  "publicSpotifyMetadata": [
+    {
+      "track": "39HrUxcvKF3jtLz7fUDWXc",
+      "requestedLanguage": "en-GB",
+      "title": "First Love",
+      "credits": [
+        "Hikaru Utada"
+      ],
+      "durationMs": 257293
+    },
+    {
+      "track": "39HrUxcvKF3jtLz7fUDWXc",
+      "requestedLanguage": "zh-CN",
+      "title": "First Love",
+      "credits": [
+        "宇多田光"
+      ],
+      "durationMs": 257293
+    },
+    {
+      "track": "6149wOhItvVX0zoa1KK5hw",
+      "requestedLanguage": "en-GB",
+      "title": "ラスト・クリスマス 〜 赤鼻のトナカイ - BLACKPINK ARENA TOUR 2018 \"SPECIAL FINAL IN KYOCERA DOME OSAKA\"",
+      "credits": [
+        "BLACKPINK"
+      ],
+      "durationMs": 232566
+    },
+    {
+      "track": "6149wOhItvVX0zoa1KK5hw",
+      "requestedLanguage": "zh-CN",
+      "title": "ラスト・クリスマス 〜 赤鼻のトナカイ - BLACKPINK ARENA TOUR 2018 \"SPECIAL FINAL IN KYOCERA DOME OSAKA\"",
+      "credits": [
+        "BLACKPINK"
+      ],
+      "durationMs": 232566
+    }
+  ]
+}

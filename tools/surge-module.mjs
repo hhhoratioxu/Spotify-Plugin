@@ -7,7 +7,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const runtimeDir='Surge/script/';
 const localPath='script/SpotifyLyricsSurge6/';
 const names={request:'SpotifyLyrics.Request.js',lyrics:'SpotifyLyrics.js',entry:'SpotifyLyrics.Entry.js'};
-export const surgeVersion='2026.12.01';
+export const surgeVersion='2026.12.08';
 const settings={
   TRANSLATION_ENABLED:{value:'true',label:'歌词翻译',help:'翻译非中文歌词，保留中文原词。'},
   TARGET_LANGUAGE:{value:'zh-CN',label:'翻译语言',help:'zh-CN 简体中文、zh-TW 繁体中文、en 英文、ja 日文、ko 韩文。'},
@@ -25,11 +25,12 @@ const settings={
 export const surgeDefaults=Object.fromEntries(Object.entries(settings).map(([name,{value}])=>[name,value]));
 const overview=[
   '适用 Surge 6 的 iPhone、iPad 和 Mac。',
-  '1. 同步补词。Spotify 缺词时，从备用来源查找匹配歌词。',
+  '1. 同步补词。按同一首 Spotify 歌曲的简体中文名称和原名找词，适用于英文（英国）等系统语言。',
   '2. 歌词翻译。中文原词保留，其他语言可翻译。',
   '3. 手机正文限量。过大的响应由 Spotify 原样接收。',
   '4. Mac 逐行双语。在可兼容的歌词中同时显示原词和译文。',
   '使用时需开启 Surge 的 HTTPS 解密。',
+  '更新于 2026-12-08 17:16:36（UTC+8）。',
 ].join('　');
 
 const host=String.raw`^https://(?:spclient\.wg|[a-z0-9-]+-spclient)\.spotify\.com(?::443)?/`;
