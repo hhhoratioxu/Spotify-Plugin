@@ -1,13 +1,13 @@
 {
   "macSource": "9f7399dda1279689d2436e981a547b1ea45513b3",
   "baseline": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
-  "runtimeCommit": "ae10316e2e0b0632fe4a1f8e8eb644a6c5aec03c",
+  "runtimeCommit": "f5ccbbfdb336966cf216df57a8e7ea065c891e36",
   "artifacts": [
     {
       "path": "Loon/script/SpotifyLyrics.Mac.js",
       "source": "src/spotify-lyrics.js + mac-display.mjs + mac-runtime.mjs",
-      "bytes": 126050,
-      "sha256": "2ee50a63fc67b60adcd0be3e2d5db7078ba7a355eb97f0c31614e289c7e98698"
+      "bytes": 126980,
+      "sha256": "4b33a819d86763067fcf22773bc2083bc5e82dd9a7062d0c53f1454f42838c12"
     },
     {
       "path": "Loon/script/SpotifyLyrics.Entry.Mac.js",

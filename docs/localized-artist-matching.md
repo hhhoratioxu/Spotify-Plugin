@@ -13,3 +13,15 @@
 Loon Mac 的 Dev 构建也纳入先前的桌面适配。已有的 JSON 曲目信息可交给原有缓存，成功取得的备用歌词包含桌面所需的预览字段，Spotify 预载另一首歌时当前曲目的翻译可继续。Mac 验收以歌词功能为准，iOS 的目标为整个 Loon VPN 扩展峰值低于 40,000,000 字节。
 
 GitHub 仓库更名为 [Spotify-Plugin](https://github.com/hhhoratioxu/Spotify-Plugin)。Loon 内现有插件名保持 SpotifyLyrics。本次按用户要求构建和发布 Dev，未运行回归或设备测试。
+
+## 曲库实际使用的名字
+
+2026 年 12 月 8 日，以《First Love》核对了三个公开曲库。你可以继续使用英文系统和中文译文，插件会用曲库登记的名字识别艺人。
+
+| 来源 | 实际查询结果 |
+| --- | --- |
+| 网易云音乐 | 用「宇多田光」、`Hikaru Utada` 和「宇多田ヒカル」搜索，首项都是录音 `22786083`。主名为「宇多田ヒカル」，中文名与英文名登记在艺人 `18122` 的别名栏。[网易云曲目](https://music.163.com/song?id=22786083) |
+| QQ 音乐 | 单搜三种艺人名都能找到「宇多田光」。加上歌名 `First Love` 后，中文名和日文名都命中曲目 `0029CVxG4QngaW`，英文名没有歌曲建议。单搜 `Jay Chou` 和 `Stefanie Sun` 分别返回「周杰伦」和「孙燕姿」。插件的歌曲搜索接口在此次三种查询中均返回 HTTP 500。[QQ 英文艺人查询](https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key=Hikaru%20Utada&format=json) · [QQ 曲目](https://y.qq.com/n/ryqq/songDetail/0029CVxG4QngaW) |
+| LRCLIB | 《First Love》的同名专辑下有分别署中文、英文、日文艺人名的 257 秒记录，各有独立条目编号。[中文署名](https://lrclib.net/api/get/6642373) · [英文署名](https://lrclib.net/api/get/13629) · [日文署名](https://lrclib.net/api/get/13630) |
+
+网易云的艺人别名只用于核对搜索结果里的同一艺人。合唱需要每个署名都能对应，专辑、时长和录音版本也要符合已有规则。这次核对使用公开元数据，双端自动回归使用自编的歌词样本。

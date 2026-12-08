@@ -1,16 +1,16 @@
 {
-  "configuration": "2026.12.08-dev",
-  "versionDate": "2026-12-08 17:16:36",
+  "configuration": "2026.12.08.1-dev",
+  "versionDate": "2026-12-08 17:39:42",
   "core": "3.2.2",
-  "patch": "spotify-catalog-zh-cn",
+  "patch": "netease-artist-aliases",
   "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-  "runtimeCommit": "ae10316e2e0b0632fe4a1f8e8eb644a6c5aec03c",
+  "runtimeCommit": "f5ccbbfdb336966cf216df57a8e7ea065c891e36",
   "baseline": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
   "macSource": "9f7399dda1279689d2436e981a547b1ea45513b3",
   "profile": {
     "path": "Loon/script/SpotifyLyrics.lpx",
     "bytes": 16192,
-    "sha256": "780856cdb4cb607dd8e7798bd66294be461c38f684b87d86f3fe7c236f651a76"
+    "sha256": "2f2eccb79330f3c420b8400eb00ba1dc8afc3149c57f233de134a75458729ec2"
   },
   "mobileRuntimeChanged": true,
   "iosPeakAcceptance": "unverified",

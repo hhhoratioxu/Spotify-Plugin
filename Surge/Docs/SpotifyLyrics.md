@@ -1,8 +1,10 @@
 # SpotifyLyrics · Surge 6
 
-Surge 6 模块版本为 `2026.12.08`。iPhone、iPad 和 Mac 使用同一份订阅，模块自动选择各平台的规则。将链接添加到「模块」，已有订阅直接刷新。[SpotifyLyrics 统一订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule)
+Surge 6 模块版本为 `2026.12.08.1`。iPhone、iPad 和 Mac 使用同一份订阅，模块自动选择各平台的规则。将链接添加到「模块」，已有订阅直接刷新。[SpotifyLyrics 统一订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule)
 
 系统或 Spotify 可以继续使用 English (UK)。模块对 Spotify 的单曲和批量曲目资料请求统一指定简体中文（`zh-CN`）。服务仍可能返回原名。现有名称能精准匹配时直接取词；遇到其他写法时，插件按同一首歌的 ID 请求 Spotify 的简体中文公开资料，并核对 URI、时长和完整艺人名单。歌词库收录原名时，也可按原名匹配。曲名涉及现场、混音或翻唱等版本时保留版本区别。译文语言仍由 `TARGET_LANGUAGE` 控制。
+
+网易云的曲库可能用日文作艺人主名，把中文名和英文名放在同一艺人的别名栏。插件核对这些署名和每位合唱者，再核对歌名、时长与录音版本。两位不同的艺人共用一个别名且录音无法区分时，会保留原响应。识别别名使用已有搜索结果，无需额外联网。[跨语言曲库示例](../../docs/localized-artist-matching.md#曲库实际使用的名字)
 
 中文原词保持，其他语言按目标设置进入翻译。中外文混合句保留中文片段，语言未知的纯汉字保留。Mac 的逐行同步和静态 JSON 歌词可在同一行记录中显示原词和译文。包含逐字时间轴的原词继续使用 Spotify 原有结构。[多语言修复记录](../../docs/translation-2026-11-15.md)
 
@@ -14,7 +16,7 @@ Surge 6 模块版本为 `2026.12.08`。iPhone、iPad 和 Mac 使用同一份订�
 
 1. 在 Surge 的「模块」中启用 `SpotifyLyrics`，同一台设备只启用一份歌词处理模块。
 2. 使用已安装且信任的 Surge CA 证书并开启 HTTPS 解密。模块仅加入 `spclient.wg.spotify.com` 和 `*-spclient.spotify.com`。
-3. 在 Surge 模块详情中确认版本 `2026.12.08`，再打开 Spotify 的歌词页。无需选择手机版或 Mac 版。
+3. 在 Surge 模块详情中确认版本 `2026.12.08.1`，再打开 Spotify 的歌词页。无需选择手机版或 Mac 版。
 
 已发布的远程模块可从 [GitHub Dev](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) 加载，实际版本以模块详情为准。远程模块的运行脚本使用固定提交。
 

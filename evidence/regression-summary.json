@@ -1,8 +1,8 @@
 {
-  "recordedAt": "2026-12-08T09:26:01.368Z",
+  "recordedAt": "2026-12-08T09:40:48.470Z",
   "node": {
-    "tests": 793,
-    "passed": 777,
+    "tests": 798,
+    "passed": 782,
     "failed": 0,
     "skipped": 16,
     "cancelled": 0
