@@ -27,7 +27,9 @@ export function macMetadataEntry(request, response, env, codec) {
     const {doc, members} = codec.scanJSON(input);
     if (Object.hasOwn(doc, 'hasLyrics')) return null;
     const flag = members.has_lyrics;
-    if (flag && (doc.has_lyrics !== false || input.slice(...flag) !== 'false')) return null;
+    if (flag && typeof doc.has_lyrics !== 'boolean') return null;
+    const hasLyrics = doc.has_lyrics === true;
+    if (hasLyrics && !codec.rememberAvailable) return null;
     const label = value => {
       if (typeof value !== 'string' || !value.trim() || value.length > 512 || /[\u0000-\u001f]/.test(value)) return false;
       codec.utf8Size(value, 2048); return true;
@@ -50,18 +52,24 @@ export function macMetadataEntry(request, response, env, codec) {
       }
     }
     if (hex !== match[1]) return null;
-    let output;
-    if (flag) output = input.slice(0, flag[0]) + 'true' + input.slice(flag[1]);
-    else {
-      const end = input.search(/\}\s*$/);
-      if (end < 0) return null;
-      output = input.slice(0, end) + ',"has_lyrics":true' + input.slice(end);
+    let result = null;
+    if (!hasLyrics) {
+      let output;
+      if (flag) output = input.slice(0, flag[0]) + 'true' + input.slice(flag[1]);
+      else {
+        const end = input.search(/\}\s*$/);
+        if (end < 0) return null;
+        output = input.slice(0, end) + ',"has_lyrics":true' + input.slice(end);
+      }
+      const encoded = typeof body === 'string' ? (codec.utf8Size(output, limit), output) : codec.utf8(output, limit);
+      const headers = {...response.headers};
+      for (const key of Object.keys(headers)) if (['content-length', 'content-encoding', 'etag', 'content-md5', 'digest', 'last-modified', 'cache-control', 'content-type', 'x-verselyrics'].includes(key.toLowerCase())) delete headers[key];
+      headers['Content-Type'] = 'application/json; charset=utf-8';
+      headers['Cache-Control'] = 'no-store'; headers['x-verselyrics'] = '3.2.2';
+      result = {headers, body:encoded};
     }
-    const encoded = typeof body === 'string' ? (codec.utf8Size(output, limit), output) : codec.utf8(output, limit);
-    const headers = {...response.headers};
-    for (const key of Object.keys(headers)) if (['content-length', 'content-encoding', 'etag', 'content-md5', 'digest', 'last-modified', 'cache-control', 'content-type', 'x-verselyrics'].includes(key.toLowerCase())) delete headers[key];
-    headers['Content-Type'] = 'application/json; charset=utf-8';
-    headers['Cache-Control'] = 'no-store'; headers['x-verselyrics'] = '3.2.2';
+    // The catalog flag can be true even if the subsequent lyric request is
+    // empty. Keep this identity as well, without rewriting the native response.
     // The native adapter can reuse this already validated catalog identity.
     // A cache failure must never prevent returning the compatible response.
     try {
@@ -78,8 +86,8 @@ export function macMetadataEntry(request, response, env, codec) {
         }
         if (codes.size === 1) record.isrc = codes.values().next().value;
       }
-      codec.remember?.(record);
+      codec.remember?.(record,hasLyrics);
     } catch {}
-    return {headers, body:encoded};
+    return result;
   } catch { return null; }
 }

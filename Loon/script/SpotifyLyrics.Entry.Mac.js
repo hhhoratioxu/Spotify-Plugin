@@ -146,7 +146,9 @@ function macMetadataEntry(request, response, env, codec) {
     const {doc, members} = codec.scanJSON(input);
     if (Object.hasOwn(doc, 'hasLyrics')) return null;
     const flag = members.has_lyrics;
-    if (flag && (doc.has_lyrics !== false || input.slice(...flag) !== 'false')) return null;
+    if (flag && typeof doc.has_lyrics !== 'boolean') return null;
+    const hasLyrics = doc.has_lyrics === true;
+    if (hasLyrics && !codec.rememberAvailable) return null;
     const label = value => {
       if (typeof value !== 'string' || !value.trim() || value.length > 512 || /[\u0000-\u001f]/.test(value)) return false;
       codec.utf8Size(value, 2048); return true;
@@ -169,18 +171,24 @@ function macMetadataEntry(request, response, env, codec) {
       }
     }
     if (hex !== match[1]) return null;
-    let output;
-    if (flag) output = input.slice(0, flag[0]) + 'true' + input.slice(flag[1]);
-    else {
-      const end = input.search(/\}\s*$/);
-      if (end < 0) return null;
-      output = input.slice(0, end) + ',"has_lyrics":true' + input.slice(end);
+    let result = null;
+    if (!hasLyrics) {
+      let output;
+      if (flag) output = input.slice(0, flag[0]) + 'true' + input.slice(flag[1]);
+      else {
+        const end = input.search(/\}\s*$/);
+        if (end < 0) return null;
+        output = input.slice(0, end) + ',"has_lyrics":true' + input.slice(end);
+      }
+      const encoded = typeof body === 'string' ? (codec.utf8Size(output, limit), output) : codec.utf8(output, limit);
+      const headers = {...response.headers};
+      for (const key of Object.keys(headers)) if (['content-length', 'content-encoding', 'etag', 'content-md5', 'digest', 'last-modified', 'cache-control', 'content-type', 'x-verselyrics'].includes(key.toLowerCase())) delete headers[key];
+      headers['Content-Type'] = 'application/json; charset=utf-8';
+      headers['Cache-Control'] = 'no-store'; headers['x-verselyrics'] = '3.2.2';
+      result = {headers, body:encoded};
     }
-    const encoded = typeof body === 'string' ? (codec.utf8Size(output, limit), output) : codec.utf8(output, limit);
-    const headers = {...response.headers};
-    for (const key of Object.keys(headers)) if (['content-length', 'content-encoding', 'etag', 'content-md5', 'digest', 'last-modified', 'cache-control', 'content-type', 'x-verselyrics'].includes(key.toLowerCase())) delete headers[key];
-    headers['Content-Type'] = 'application/json; charset=utf-8';
-    headers['Cache-Control'] = 'no-store'; headers['x-verselyrics'] = '3.2.2';
+    // The catalog flag can be true even if the subsequent lyric request is
+    // empty. Keep this identity as well, without rewriting the native response.
     // The native adapter can reuse this already validated catalog identity.
     // A cache failure must never prevent returning the compatible response.
     try {
@@ -197,9 +205,9 @@ function macMetadataEntry(request, response, env, codec) {
         }
         if (codes.size === 1) record.isrc = codes.values().next().value;
       }
-      codec.remember?.(record);
+      codec.remember?.(record,hasLyrics);
     } catch {}
-    return {headers, body:encoded};
+    return result;
   } catch { return null; }
 }
 const KEY = "VerseLyrics.v1.cache";
@@ -426,16 +434,16 @@ function cacheMetadata(state, parsed) {
   const available = "availability:" + next.id;
   if (parsed.hasLyrics !== null && state.cache.get(available) !== parsed.hasLyrics) state.cache.put(available,parsed.hasLyrics,300000);
 }
-function macRememberMetadata(record) {
+function macRememberMetadata(record,hasLyrics) {
   const storage={get:key=>$persistentStore.read(key),set:(key,value)=>$persistentStore.write(value,key)};
   const cache=loadCache({env:nativeArguments(),storage},{metadata:true});
   const meta={id:hexBase62(record.gid),title:record.title,album:record.album,artists:record.artists,duration:record.duration};
   if(record.isrc)meta.isrc=record.isrc;
-  cacheMetadata({cache},{meta,hasLyrics:false});
+  cacheMetadata({cache},{meta,hasLyrics});
   cache.save();
 }
 
-let patched;try{patched=macMetadataEntry($request,$response,nativeArguments(),{settings,utf8Size,utf8,text,scanJSON:boundedJSON,catalogISRC,remember:macRememberMetadata});}catch{}
+let patched;try{patched=macMetadataEntry($request,$response,nativeArguments(),{settings,utf8Size,utf8,text,scanJSON:boundedJSON,catalogISRC,rememberAvailable:true,remember:macRememberMetadata});}catch{}
 if(patched){hostDone(patched);return;}
 const $done=hostDone;
 /* VerseLyrics Loon lightweight entry 3.2.2. */

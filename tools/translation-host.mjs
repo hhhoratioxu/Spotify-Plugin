@@ -7,7 +7,7 @@ export const surgeArgument=config=>new URLSearchParams(config).toString();
 
 // A native API fixture, not a running proxy or Spotify client. Code is read
 // from the complete staged build; replies never use the real network.
-export async function nativeTranslation(client,{stage,body,format='json',sourceReply,store=new Map(),track='0000000000000000000001',status=200,headerOnly=false,env={},surgeSystem='iOS'}){
+export async function nativeTranslation(client,{stage,body,format='json',sourceReply,store=new Map(),track='0000000000000000000001',status=200,headerOnly=false,env={},surgeSystem='iOS',systemLanguage}){
   const type=format==='json'?'application/json':'application/x-protobuf';
   const calls=[],timers=[];let active=0,maxActive=0,done=0,result;
   const config={FALLBACK_PROVIDER:'off',TARGET_LANGUAGE:'zh-CN',TRANSLATION_ENABLED:true,...env};
@@ -27,7 +27,7 @@ export async function nativeTranslation(client,{stage,body,format='json',sourceR
     const qx=client==='QuantumultX';let finish;
     const complete=new Promise(resolve=>finish=resolve);
     const bytes=new Uint8Array(body);
-    const context={$request:{url,method:'GET',headers:{Accept:type,Authorization:'synthetic-never-forward'}},
+    const context={$request:{url,method:'GET',headers:{Accept:type,Authorization:'synthetic-never-forward',...(systemLanguage?{'Accept-Language':systemLanguage}:{})}},
       $response:qx?{statusCode:status,headers:{'Content-Type':type},bodyBytes:bytes.buffer}:{status,headers:{'Content-Type':type},body:bytes},
       setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},
       $done:value=>{done++;result=value;finish();}};
@@ -37,7 +37,7 @@ export async function nativeTranslation(client,{stage,body,format='json',sourceR
       context.$task={fetch:async o=>{const r=await request(o.url,o);return {statusCode:r.status??200,headers:r.headers||{},bodyBytes:new Uint8Array(Buffer.from(r.body)).buffer};}};
     } else {
       context.$argument=client==='Surge'?surgeArgument(config):config;
-      if(client==='Surge') context.$environment={system:surgeSystem,'surge-version':'6.0.0'};
+      if(client==='Surge') context.$environment={system:surgeSystem,language:systemLanguage,'surge-version':'6.0.0'};
       context.$persistentStore={read:k=>store.get(k),write:(v,k)=>store.set(k,v)};
       context.$httpClient=Object.fromEntries(['get','post'].map(method=>[method,(options,callback)=>{
         request(options.url,options).then(r=>callback(null,{status:r.status??200,headers:r.headers||{}},options['binary-mode']===false?r.body:new Uint8Array(Buffer.from(r.body))),error=>callback(String(error)));

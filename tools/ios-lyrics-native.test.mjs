@@ -17,6 +17,11 @@ const times=['1000','3500'];
 const key='VerseLyrics.v1.cache';
 const mode={CLIENT_PLATFORM:'mobile',FALLBACK_PROVIDER:'lrclib',FETCH_ARTWORK_COLOR:false};
 
+function embed(title,names,overrides={}) {
+  const entity={type:'track',id,uri:'spotify:track:'+id,title,artists:names.map(name=>({name})),duration:180000,...overrides};
+  return '<script id="__NEXT_DATA__">'+JSON.stringify({props:{pageProps:{state:{data:{entity}}}}})+'</script>';
+}
+
 function runEntry(doc,{env=mode,store=new Map(),headers={},client='Loon',surgeSystem='iOS'}={}) {
   const body=typeof doc==='string'?doc:JSON.stringify(doc);
   const done=[];
@@ -66,6 +71,7 @@ for(const [client,surgeSystem] of [['Loon','iOS'],['Surge','iOS'],['Surge','macO
   const output=await nativeTranslation(client,{stage,body:Buffer.alloc(0),status:404,headerOnly:client==='Loon',env:mode,store,surgeSystem,sourceReply:(target,options)=>{
     assert.ok(!Object.keys(options.headers).some(name=>/authorization|cookie|client-token/i.test(name)));
     const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {body:embed(title,[originalCredit])};
     if(url.hostname==='musicbrainz.org') {
       assert.equal(url.pathname,'/ws/2/isrc/'+isrc);
       return {body:JSON.stringify(catalog)};
@@ -117,4 +123,142 @@ for(const client of ['Loon','Surge'])test(client+' mobile lyric limit checks act
   assert.deepEqual(displayed.words,lyrics.map((line,i)=>line+'\n'+translated[i]));
   assert.deepEqual(displayed.lyrics.lines.map(line=>line.startTimeMs),times);
   assert.equal(displayed.hasAlternatives,true);
+});
+
+const noTranslation={...mode,TRANSLATION_ENABLED:false};
+function sourceRecord(name,artist) {
+  return {trackName:name,artistName:artist,albumName:meta.album.name,duration:180,syncedLyrics:'[00:01.00]一盏灯\n[00:03.50]两扇窗'};
+}
+function fallback(store,sourceReply,options={}) {
+  return nativeTranslation('Surge',{stage,body:Buffer.alloc(0),status:404,store,sourceReply,
+    env:noTranslation,systemLanguage:'en-GB',...options});
+}
+
+for (const platform of ['iOS','macOS']) for (const [label,name,artist,localName,localArtist,locale] of [
+  ['Mandarin','Northern Station','Lin Bei','北站','林北','en-GB'],
+  ['Japanese','First Love','Hikaru Utada','First Love','宇多田光','en-GB'],
+  ['Korean','Winter Letter','Min Ha','겨울 편지','민하','fr-FR'],
+  ['Arabic','The Harbour','Mira Layl','المرفأ','ميرا ليل',undefined],
+]) test(platform+' uses same-track Spotify labels for '+label+' independently of the system locale',async()=>{
+  const {store}=runEntry({...meta,name,artist:[{name:artist}],external_ids:{}},{client:'Surge',surgeSystem:platform});
+  const searched=[];
+  const reply=(target,options)=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {body:embed(localName,[localArtist])};
+    searched.push([url.searchParams.get('track_name'),url.searchParams.get('artist_name')]);
+    const ok=searched.at(-1)[0]===localName && searched.at(-1)[1]===localArtist;
+    return url.pathname==='/api/get'?{status:404,body:'{}'}:{body:JSON.stringify(ok?[sourceRecord(localName,localArtist)]:[])};
+  };
+  const output=await fallback(store,reply,{surgeSystem:platform,systemLanguage:locale});
+  assert.equal(output.done,1);assert.equal(output.result.status,200);
+  const native=JSON.parse(output.bytes).lyrics;
+  assert.deepEqual(native.lines.map(line=>line.startTimeMs),times);
+  if(platform==='macOS') assert.deepEqual(native.previewLines,[]);
+  assert.deepEqual(searched,[[name,artist],[localName,localArtist]]);
+  const lookups=output.calls.filter(x=>new URL(x.url).hostname==='open.spotify.com');
+  assert.equal(lookups.length,1);
+  assert.equal(lookups[0].url,'https://open.spotify.com/embed/track/'+id);
+  assert.equal(lookups[0].options.headers['Accept-Language'],'zh-CN');
+  assert.equal(lookups[0].options['auto-cookie'],false);
+  assert.equal(lookups[0].options['auto-redirect'],false);
+  assert.ok(!Object.keys(lookups[0].options.headers).some(h=>/cookie|authorization|client-token/i.test(h)));
+  assert.equal(output.maxActive,1);
+  assert.equal((await fallback(store,()=>{throw Error('unexpected warm lookup');},{surgeSystem:platform})).calls.length,0);
+});
+
+test('Mac remembers a valid native availability=true identity for a later 404 without modifying its metadata',async()=>{
+  const {result,store}=runEntry({...meta,has_lyrics:true},{client:'Surge',surgeSystem:'macOS'});
+  assert.deepEqual(Object.keys(result),[]);
+  const entries=JSON.parse(store.get(key)).entries;
+  assert.equal(entries.find(e=>e.key==='availability:'+id).value,true);
+  assert.equal(entries.find(e=>e.key==='meta:'+id).value.isrc,isrc);
+  const output=await fallback(store,target=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {body:embed(title,[localCredit])};
+    return {body:JSON.stringify(sourceRecord(title,originalCredit))};
+  },{surgeSystem:'macOS'});
+  assert.equal(output.result.status,200);
+  assert.deepEqual(JSON.parse(output.bytes).lyrics.previewLines,[]);
+  assert.ok(output.calls.every(x=>!x.url.includes('spclient.')));
+});
+
+for (const [label,original,localized,overrides,singers] of [
+  ['different Spotify ID','Mist','晨雾',{id:'0000000000000000000002'},[localCredit]],
+  ['different URI','Mist','晨雾',{uri:'spotify:track:0000000000000000000002'},[localCredit]],
+  ['different duration','Mist','晨雾',{duration:183000},[localCredit]],
+  ['different ISRC','Mist','晨雾',{external_ids:{isrc:'ZZAAA2600099'}},[localCredit]],
+  ['incomplete credit','Mist','晨雾',{},[localCredit,'Another Artist']],
+  ['live versus studio','Mist - Live','晨雾',{},[localCredit]],
+  ['remix versus studio','Mist','晨雾（リミックス）',{},[localCredit]],
+  ['cover versus studio','Mist','晨雾 (커버)',{},[localCredit]],
+]) test('locale lookup rejects '+label,async()=>{
+  const {store}=runEntry({...meta,name:original},{client:'Surge'});
+  const output=await fallback(store,target=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {body:embed(localized,singers,overrides)};
+    if(url.hostname==='musicbrainz.org' || url.pathname==='/api/get') return {status:404,body:'{}'};
+    return {body:JSON.stringify([sourceRecord(localized,localCredit)])};
+  });
+  assert.equal(output.done,1);assert.equal(output.result.status,undefined);
+  assert.ok(output.calls.filter(x=>x.url.includes('lrclib.net')).every(x=>new URL(x.url).searchParams.get('track_name')===original));
+});
+
+test('an unavailable or oversized localized page still permits the exact original recording',async()=>{
+  for (const response of [{status:503,body:''},{body:'x'.repeat(49153)},{body:'<html>unavailable</html>'}]) {
+    const {store}=runEntry(meta,{client:'Surge'});
+    const output=await fallback(store,target=>new URL(target).hostname==='open.spotify.com'?response:{body:JSON.stringify(sourceRecord(title,originalCredit))});
+    assert.equal(output.result.status,200);
+    assert.deepEqual(JSON.parse(output.bytes).lyrics.lines.map(l=>l.startTimeMs),times);
+  }
+});
+
+test('an English-only list can match after the album signature and Chinese list miss',async()=>{
+  const {store}=runEntry({...meta,name:'Moon Station',external_ids:{}},{client:'Surge'});
+  const output=await fallback(store,target=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {body:embed('月台',[localCredit])};
+    if(url.pathname==='/api/get') return {status:404,body:'{}'};
+    return {body:JSON.stringify(url.searchParams.get('artist_name')===originalCredit?
+      [{...sourceRecord('Moon Station',originalCredit),albumName:'Compilation'}]:[])};
+  });
+  assert.equal(output.result.status,200);assert.equal(output.calls.length,4);
+});
+
+test('a confirmed Chinese title still requires every credited artist for the same track',async()=>{
+  const group=['Ada North','Ren West'],local=['北空アダ','西蓮'];
+  const {store}=runEntry({...meta,name:'Moon Station',artist:group.map(name=>({name})),external_ids:{}},{client:'Surge'});
+  const output=await fallback(store,target=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {body:embed('月台',local)};
+    if(url.pathname==='/api/get') return {status:404,body:'{}'};
+    return {body:JSON.stringify([sourceRecord('月台',local[0]),sourceRecord('月台','Another Singer')])};
+  });
+  assert.equal(output.result.status,undefined);
+});
+
+test('official synced lyrics, denied requests and offline lookups make no locale fetch',async()=>{
+  const {store}=runEntry(meta,{client:'Surge'});
+  const doc={lyrics:{syncType:'LINE_SYNCED',language:'zh',lines:[{words:'一盏灯',startTimeMs:'1000'}]}};
+  for (const [status,body,env] of [[200,Buffer.from(JSON.stringify(doc)),mode],[403,Buffer.from('denied'),mode],
+    [404,Buffer.alloc(0),{...mode,NETWORK_MODE:'cache-only'}]]) {
+    const output=await fallback(store,()=>{throw Error('unexpected network');},{status,body,env});
+    assert.equal(output.calls.length,0);assert.deepEqual(output.bytes,body);
+  }
+});
+
+test('only a linked same-duration recording can supply a different catalog title after Spotify omits a translation',async()=>{
+  for (const linked of [true,false]) {
+    const {store}=runEntry({...meta,name:'Station Letter'},{client:'Surge'});
+    const output=await fallback(store,target=>{
+      const url=new URL(target);
+      if(url.hostname==='open.spotify.com') return {body:embed('Station Letter',[originalCredit])};
+      if(url.hostname==='musicbrainz.org') return {body:JSON.stringify({isrc,recordings:[{title,length:180000,
+        relations:linked?[{'target-type':'url',url:{resource:'https://open.spotify.com/track/'+id}}]:[],
+        'artist-credit':[{name:localCredit,artist:{id:'00000000-0000-0000-0000-000000000003',name:localCredit,aliases:[{name:originalCredit}]}}]}]})};
+      if(url.pathname==='/api/get') return {status:404,body:'{}'};
+      const found=url.searchParams.get('track_name')===title && url.searchParams.get('artist_name')===localCredit;
+      return {body:JSON.stringify(found?[sourceRecord(title,localCredit)]:[])};
+    });
+    assert.equal(output.result.status,linked?200:undefined);assert.ok(output.calls.length<=12);
+  }
 });

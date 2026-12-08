@@ -82,7 +82,7 @@ const nativeEntryAdapter = entryAdapter
   .replace('nativeMain().catch(() => nativeDone({}));','try { nativeMain(); } catch { nativeDone({}); }');
 // Reuse the validated track JSON format from the desktop adapter and write
 // only the checked catalog identity into the existing shared cache.
-function trackMetadataAdapter(limit) {
+function trackMetadataAdapter(limit, rememberAvailable='false') {
   return nativeEntryAdapter.replace('const result = verseLyricsCore(ctx);', `
   if (ctx.response?.status === 200) {
     const track = META_URL.test(ctx.request.url);
@@ -91,12 +91,12 @@ function trackMetadataAdapter(limit) {
     if (track && /json/i.test(header(ctx.response.headers,"Content-Type"))) {
       if (header(ctx.response.headers, MARKER)) return nativeDone({});
       const patched = macMetadataEntry($request,{status:ctx.response.status,headers:$response.headers,body},ctx.env,{
-        settings,utf8Size,utf8,text,scanJSON:boundedJSON,catalogISRC,
-        remember({gid,title,album,artists,duration,isrc}) {
+        settings,utf8Size,utf8,text,scanJSON:boundedJSON,catalogISRC,rememberAvailable:${rememberAvailable},
+        remember({gid,title,album,artists,duration,isrc},hasLyrics) {
           const cache=loadCache(ctx,{metadata:true});
           const meta={id:hexBase62(gid),title,album,artists,duration};
           if (isrc) meta.isrc=isrc;
-          cacheMetadata({cache},{meta,hasLyrics:false});
+          cacheMetadata({cache},{meta,hasLyrics});
           cache.save();
         }
       });
@@ -108,7 +108,8 @@ function trackMetadataAdapter(limit) {
 }
 const loonEntryAdapter = trackMetadataAdapter('direct ? 64000 : 32000');
 const surgeIOS = 'typeof $environment !== "undefined" && $environment?.system === "iOS"';
-const surgeEntryAdapter = trackMetadataAdapter(`(${surgeIOS}) ? (direct ? 64000 : 32000) : PLAYER_LIMIT`)
+const surgeEntryAdapter = trackMetadataAdapter(`(${surgeIOS}) ? (direct ? 64000 : 32000) : PLAYER_LIMIT`,
+  'typeof $environment !== "undefined" && $environment?.system === "macOS"')
   .replace('if (ctx.response?.status === 200) {', `if (ctx.request.method && !["GET","POST","PUT"].includes(ctx.request.method)) return nativeDone({});
   if (ctx.response?.status === 200) {`);
 // The lyric hook does not need bootstrap/card/context entry rewriting. Keep
@@ -140,10 +141,10 @@ for(const name of ['LYRICS_SECTION','META_URL','EXTENDED_URL','SCROLL_URL'])lyri
 // external JavaScript, background initialization or additional persistent data.
 const providerNames = ['conversionEqual','comparisonHan','hanTables','hanPlane0','hanPlane2','hanPlane3','hanVariant','foldHan','metadataNormal','base62Hex','hexBase62','parseMetadata','catalogISRC','extendedIdentity',
   'artistLabels','artists','metadataArtist','latinArtistName','asianArtistName','bilingualArtistPair','bilingualArtistNames','sameArtists','sameCreditGroups','sourceArtistsMatch','sourceArtistCredits','artistKey','sourceArtistName',
-  'recordingTitle','matches','sourceCandidates','alternateVersion','sourceSearch','lyricBase64',
+  'recordingTitle','sourceTitleMatches','matches','sourceCandidates','alternateVersion','sourceSearch','lyricBase64',
   'kugouCandidates','kugouLyrics','kuwoCandidates','kuwoLyrics','ovhCandidate','ovhLyrics','entities','lrc',
   'fallbackDoc','withSourceTranslation','simplifiedSourceLine','matchedCandidate','qqCandidates','neteaseCandidates','sourceLyrics',
-  'sourceHintKey','sourceOrder','linkedSpotifyRecording','verifiedRecordingCredits','recordingCredits','backup','spotifyHeaders','cacheMetadata','metadata','publicMetadata'];
+  'sourceHintKey','sourceOrder','linkedSpotifyRecording','compatibleTitleAlias','verifiedRecordingCredits','recordingCredits','backup','spotifyHeaders','cacheMetadata','metadata','publicMetadata','publicTrackIdentity','localizedSearchMetadata'];
 const extracted = extractFunctions(lyrics,providerNames);
 const providerDefinitions = extracted.definitions; lyrics = extracted.source;
 for (const name of ['metadata','backup','conversionEqual']) lyrics = lyrics.replaceAll(name+'(', 'lyricProviders().'+name+'(');
@@ -169,6 +170,7 @@ const loonLyricsAdapter = flowAdapter
 const surgeLyricsAdapter = flowAdapter
   .replace('CLIENT === "Loon" ? {getText:', 'CLIENT === "Surge" ? {getText:')
   .replace('nativeDeadline = Date.now() + 12000;', `
+  ctx.catalogLanguage = "zh-CN";
   if (ctx.response && (ctx.response.status === 200 || ctx.response.status === 404) && ${surgeIOS}) {
     ctx.response.boundedBytes(64000);
   }
