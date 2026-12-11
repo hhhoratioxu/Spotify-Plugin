@@ -138,18 +138,23 @@ test('Surge startup limits use the bytes supplied by the host, including decompr
   assert.equal(JSON.parse(Buffer.from(run(large,'macOS').body)).player_state.track.metadata.has_lyrics,'true');
 });
 
-test('both Surge platforms request Chinese catalog labels while preserving the user language on other endpoints',()=>{
-  const headers={'accept-language':'en-GB,en;q=0.9',Authorization:'synthetic', 'Accept-Encoding':'gzip'};
+test('both Surge platforms preserve the Spotify app language on intercepted requests',()=>{
   for(const system of ['iOS','macOS']) {
-    for(const [name,path] of Object.entries(endpoint)) {
-      const r=invoke(request,{url:requestURL(path),method:name==='batch'?'POST':'GET',headers,system});
-      if(name==='context' || name==='state') { assert.equal(r.headers,undefined); continue; }
-      const languages=Object.entries(r.headers).filter(([k])=>k.toLowerCase()==='accept-language').map(([,v])=>v);
-      assert.deepEqual(languages,[name==='batch'||name==='track'?'zh-CN':'en-GB,en;q=0.9']);
-      assert.equal(r.headers.Authorization,'synthetic');assert.equal(r.headers['Accept-Encoding'],'gzip');
-      assert.equal(r.url,undefined);assert.equal(r.body,undefined);
+    for(const languages of [{'accept-language':'en-GB,en;q=0.9'},{'Accept-Language':'zh-TW,ja;q=0.8'},{}]) {
+      const headers={...languages,Authorization:'synthetic','Accept-Encoding':'gzip'};
+      for(const [name,path] of Object.entries(endpoint)) {
+        const r=invoke(request,{url:requestURL(path),method:name==='batch'?'POST':'GET',headers,system});
+        if(name==='context' || name==='state') { assert.equal(r.headers,undefined); continue; }
+        const actual=Object.entries(r.headers).filter(([key])=>key.toLowerCase()==='accept-language');
+        assert.deepEqual(actual,Object.entries(languages),system+' '+name);
+        assert.equal(r.headers.Authorization,'synthetic');
+        assert.equal(r.headers['Accept-Encoding'],'gzip');
+        assert.equal(r.headers['Cache-Control'],'no-cache');
+        assert.equal(r.url,undefined);
+        assert.equal(r.body,undefined);
+      }
+      assert.equal(invoke(request,{url:requestURL(endpoint.track),headers,system,settings:{FALLBACK_PROVIDER:'off'}}).headers,undefined);
     }
-    assert.equal(invoke(request,{url:requestURL(endpoint.track),headers,system,settings:{FALLBACK_PROVIDER:'off'}}).headers,undefined);
   }
 });
 

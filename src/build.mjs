@@ -178,11 +178,11 @@ const surgeLyricsAdapter = flowAdapter
 const syncRequest=strip(request).replace('async function verseLyricsCore','function verseLyricsCore');
 // Surge supplies the decompressed bytes to response scripts. Only lyrics and
 // entry discovery need revalidation; keep compression and player-state caching.
+// Preserve the app's language. The lyric lookup alone requests catalog aliases.
 const surgeRequest = syncRequest
   .replace(',LYRICS_GATE_URL,PLAYER_ENTRY_URL]', ',LYRICS_GATE_URL]')
   .replace(',"Accept-Encoding"', '')
-  .replace('headers.set("Accept-Encoding","identity");',
-    'if (META_URL.test(url) || EXTENDED_URL.test(url)) headers.set("Accept-Language","zh-CN");');
+  .replace('headers.set("Accept-Encoding","identity");', '');
 const syncRequestAdapter=requestNativeAdapter.replace('else Promise.resolve(verseLyricsCore({request:{url:$request.url,headers:new NativeHeaders($request.headers)},env:nativeArguments()}))\n    .then(r=>nativeDone(r?.headers?{headers:r.headers.native()}:{}),()=>nativeDone({}));',
   'else { const r=verseLyricsCore({request:{url:$request.url,headers:new NativeHeaders($request.headers)},env:nativeArguments()}); nativeDone(r?.headers?{headers:r.headers.native()}:{}); }');
 const surgeRequestAdapter = syncRequestAdapter.replace('|| (typeof $response',
