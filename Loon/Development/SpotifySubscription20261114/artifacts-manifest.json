@@ -1,7 +1,7 @@
 {
   "macSource": "9f7399dda1279689d2436e981a547b1ea45513b3",
   "baseline": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
-  "runtimeCommit": "f5ccbbfdb336966cf216df57a8e7ea065c891e36",
+  "runtimeCommit": "a1b4404f31c79189792bdcc0641259bc0d5be88d",
   "artifacts": [
     {
       "path": "Loon/script/SpotifyLyrics.Mac.js",

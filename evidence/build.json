@@ -1,11 +1,11 @@
 {
   "core": "3.2.2",
-  "patch": "netease-artist-aliases",
+  "patch": "surge-spotify-app-language",
   "displayName": "SpotifyLyrics",
   "inputs": "maintained src/build.mjs and shared core; local source snapshots for historical diagnostics; no parent Git lookup",
   "network": "none",
   "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-  "runtimeCommit": "f5ccbbfdb336966cf216df57a8e7ea065c891e36",
+  "runtimeCommit": "a1b4404f31c79189792bdcc0641259bc0d5be88d",
   "subscriptionURLsChanged": true,
   "artifacts": [
     {
@@ -100,14 +100,14 @@
     },
     {
       "path": "Surge/script/SpotifyLyrics.Request.js",
-      "bytes": 4763,
-      "sha256": "f4d5760502d1c75a7f9be48374ab7a1fe6d24088256256004e7b8e044cc5915b"
+      "bytes": 4707,
+      "sha256": "0a31040860b0108bf6daf238a9a1c6a8d0ab2ed31a7e79a8a19fae5fdf81a65a"
     }
   ],
   "sourceInputs": [
     {
       "path": "src/build.mjs",
-      "sha256": "cce1c7d7bff1ecd7e89b087a221984db8cc013e30f3efea1b843d7c025d27d9d"
+      "sha256": "4fa6d9bc53085759b2ed532ebd50d02b89d627f53f837ff0fed28d0bdf93580e"
     },
     {
       "path": "src/spotify-lyrics.js",

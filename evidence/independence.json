@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-08T09:41:10.204Z",
+  "recordedAt": "2026-12-11T09:49:36.959Z",
   "scope": "Copy outside Proxy with no Git database and freshly installed locked dependencies; build and fixture tests only",
   "parentGitAvailable": false,
   "commands": [
@@ -13,8 +13,8 @@
         "--no-fund"
       ],
       "exitCode": 0,
-      "durationMs": 576,
-      "tail": "\nadded 11 packages in 437ms\n\n"
+      "durationMs": 1007,
+      "tail": "\nadded 11 packages in 668ms\n\n"
     },
     {
       "label": "build",
@@ -23,8 +23,8 @@
         "tools/build.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 5331,
-      "tail": "{\"built\":19,\"core\":\"3.2.2\",\"patch\":\"netease-artist-aliases\",\"published\":false}\n\n"
+      "durationMs": 5056,
+      "tail": "{\"built\":19,\"core\":\"3.2.2\",\"patch\":\"surge-spotify-app-language\",\"published\":false}\n\n"
     },
     {
       "label": "memory-fixture-build",
@@ -33,7 +33,7 @@
         "Loon/Development/SpotifyNativeMemory20261114/prepare.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 906,
+      "durationMs": 872,
       "tail": "{\"path\":\"/verselyrics-native-7979f17ff9\",\"cases\":18,\"productionStorageAccessed\":false}\n\n"
     },
     {
@@ -43,7 +43,7 @@
         "Loon/Development/SpotifyNativeMemory20261114/preflight-offline.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 770,
+      "durationMs": 776,
       "tail": "{\"completed\":72,\"matched\":72,\"networkRequests\":0,\"nativeAcceptance\":false}\n\n"
     },
     {
@@ -53,7 +53,7 @@
         "tools/test.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 1412,
+      "durationMs": 1392,
       "tail": ".........\n----------------------------------------------------------------------\nRan 9 tests in 0.003s\n\nOK\n......\n----------------------------------------------------------------------\nRan 6 tests in 0.000s\n\nOK\n...\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nOK\n"
     },
     {
@@ -63,8 +63,8 @@
         "tools/test-current-core.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 848,
-      "tail": "{\"recordedAt\":\"2026-12-08T09:41:20.473Z\",\"scope\":\"Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged\",\"tests\":1011,\"passed\":1011,\"failed\":0,\"skipped\":0,\"excludedByRequestedPolicy\":8,\"supersededAssertions\":8,\"replacementTests\":[\"tools/translation-policy.test.mjs\",\"tools/translation-native.test.mjs\"],\"success\":true}\n\n"
+      "durationMs": 781,
+      "tail": "{\"recordedAt\":\"2026-12-11T09:49:47.670Z\",\"scope\":\"Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged\",\"tests\":1011,\"passed\":1011,\"failed\":0,\"skipped\":0,\"excludedByRequestedPolicy\":8,\"supersededAssertions\":8,\"replacementTests\":[\"tools/translation-policy.test.mjs\",\"tools/translation-native.test.mjs\"],\"success\":true}\n\n"
     },
     {
       "label": "baseline",
@@ -73,14 +73,14 @@
         "tools/test-baseline.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 6475,
-      "tail": "1..2248\n# tests 2248\n# suites 0\n# pass 2248\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 3566.50275\n\n\n"
+      "durationMs": 6383,
+      "tail": "1..2248\n# tests 2248\n# suites 0\n# pass 2248\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 3689.036916\n\n\n"
     }
   ],
   "success": true,
   "nativeAcceptance": false,
   "regression": {
-    "recordedAt": "2026-12-08T09:41:19.392Z",
+    "recordedAt": "2026-12-11T09:49:46.668Z",
     "node": {
       "tests": 798,
       "passed": 782,
@@ -113,7 +113,7 @@
     "scope": "Offline VM/fixtures and Python unit tests; packaged client modules use mocks; no native Loon or Spotify actions"
   },
   "baseline": {
-    "recordedAt": "2026-12-08T09:41:26.937Z",
+    "recordedAt": "2026-12-11T09:49:54.044Z",
     "sourceCommit": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
     "restoredFiles": 125,
     "tests": 2248,
@@ -122,7 +122,7 @@
     "scope": "Historical source in a temporary directory; synthetic transport; not native Spotify acceptance"
   },
   "currentCore": {
-    "recordedAt": "2026-12-08T09:41:20.473Z",
+    "recordedAt": "2026-12-11T09:49:47.670Z",
     "scope": "Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged",
     "tests": 1011,
     "passed": 1011,
@@ -147,12 +147,12 @@
   },
   "build": {
     "core": "3.2.2",
-    "patch": "netease-artist-aliases",
+    "patch": "surge-spotify-app-language",
     "displayName": "SpotifyLyrics",
     "inputs": "maintained src/build.mjs and shared core; local source snapshots for historical diagnostics; no parent Git lookup",
     "network": "none",
     "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-    "runtimeCommit": "f5ccbbfdb336966cf216df57a8e7ea065c891e36",
+    "runtimeCommit": "a1b4404f31c79189792bdcc0641259bc0d5be88d",
     "subscriptionURLsChanged": true,
     "artifacts": [
       {
@@ -247,14 +247,14 @@
       },
       {
         "path": "Surge/script/SpotifyLyrics.Request.js",
-        "bytes": 4763,
-        "sha256": "f4d5760502d1c75a7f9be48374ab7a1fe6d24088256256004e7b8e044cc5915b"
+        "bytes": 4707,
+        "sha256": "0a31040860b0108bf6daf238a9a1c6a8d0ab2ed31a7e79a8a19fae5fdf81a65a"
       }
     ],
     "sourceInputs": [
       {
         "path": "src/build.mjs",
-        "sha256": "cce1c7d7bff1ecd7e89b087a221984db8cc013e30f3efea1b843d7c025d27d9d"
+        "sha256": "4fa6d9bc53085759b2ed532ebd50d02b89d627f53f837ff0fed28d0bdf93580e"
       },
       {
         "path": "src/spotify-lyrics.js",

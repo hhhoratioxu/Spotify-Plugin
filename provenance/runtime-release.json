@@ -2,10 +2,10 @@
   "schema": 1,
   "repository": "hhhoratioxu/Spotify-Plugin",
   "core": "3.2.2",
-  "revision": "f5ccbbfdb336966cf216df57a8e7ea065c891e36",
-  "patch": "netease-artist-aliases",
-  "purpose": "Match multilingual NetEase artist credits without additional requests; preserve complete recording identity on iOS and macOS",
-  "previousRuntimeRevision": "ae10316e2e0b0632fe4a1f8e8eb644a6c5aec03c",
+  "revision": "a1b4404f31c79189792bdcc0641259bc0d5be88d",
+  "patch": "surge-spotify-app-language",
+  "purpose": "Preserve Spotify's app language on iOS and macOS while retaining localized lyrics lookup",
+  "previousRuntimeRevision": "f5ccbbfdb336966cf216df57a8e7ea065c891e36",
   "artifacts": [
     {
       "path": "Egern/script/SpotifyLyrics/NOTICE-UNICODE.txt",
@@ -99,8 +99,8 @@
     },
     {
       "path": "Surge/script/SpotifyLyrics.Request.js",
-      "bytes": 4763,
-      "sha256": "f4d5760502d1c75a7f9be48374ab7a1fe6d24088256256004e7b8e044cc5915b"
+      "bytes": 4707,
+      "sha256": "0a31040860b0108bf6daf238a9a1c6a8d0ab2ed31a7e79a8a19fae5fdf81a65a"
     }
   ]
 }

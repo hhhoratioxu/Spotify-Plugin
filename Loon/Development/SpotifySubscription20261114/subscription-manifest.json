@@ -2,15 +2,15 @@
   "configuration": "2026.12.08.1-dev",
   "versionDate": "2026-12-08 17:39:42",
   "core": "3.2.2",
-  "patch": "netease-artist-aliases",
+  "patch": "surge-spotify-app-language",
   "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-  "runtimeCommit": "f5ccbbfdb336966cf216df57a8e7ea065c891e36",
+  "runtimeCommit": "a1b4404f31c79189792bdcc0641259bc0d5be88d",
   "baseline": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
   "macSource": "9f7399dda1279689d2436e981a547b1ea45513b3",
   "profile": {
     "path": "Loon/script/SpotifyLyrics.lpx",
     "bytes": 16192,
-    "sha256": "2f2eccb79330f3c420b8400eb00ba1dc8afc3149c57f233de134a75458729ec2"
+    "sha256": "b55a21bc999b129215fc1fb9dc4c6893349f284c715068b08c14b549c3633ce9"
   },
   "mobileRuntimeChanged": true,
   "iosPeakAcceptance": "unverified",
