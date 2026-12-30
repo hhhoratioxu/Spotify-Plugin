@@ -1,6 +1,8 @@
 # Spotify-Plugin
 
-**Surge 6 · 2026.12.30**　iPhone、iPad 和 Mac 使用同一个模块。Spotify 仍按你选择的语言显示曲名和艺人。补词时，插件在后台把繁体名称转为简体，并优先用已核实的中文名查询 QQ 音乐、网易云音乐、酷狗和酷我。中文原词保留，其他语言默认译为简体中文。[Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) · [安装与验证](Surge/Docs/SpotifyLyrics.md)
+本次修复了 QQ 音乐无效艺人编号和网易云精选集重复记录导致的漏配。自动模式会给 QQ 搜索多留时间，原有的总等待上限不变。遇到完全没有歌词时，可按 [Surge 补词日志说明](Surge/Docs/SpotifyLyrics.md#完全没有歌词时) 排查。
+
+**Surge 6 · 2026.12.30.1**　iPhone、iPad 和 Mac 使用同一个模块。Spotify 仍按你选择的语言显示曲名和艺人。补词时，插件在后台把繁体名称转为简体，并优先用已核实的中文名查询 QQ 音乐、网易云音乐、酷狗和酷我。中文原词保留，其他语言默认译为简体中文。[Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) · [安装与验证](Surge/Docs/SpotifyLyrics.md)
 
 作者：Horatio / [hhhoratioxu](https://github.com/hhhoratioxu)。从原 [Proxy](https://github.com/hhhoratioxu/Proxy) 项目完整迁出的 Spotify 歌词补全与翻译插件，保留已有 **3.2.2** 核心、来源、匹配、时间轴、缓存和各客户端原生适配。
 
@@ -18,7 +20,7 @@
 | Quantumult X | [SpotifyLyrics.conf](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/QuantumultX/script/SpotifyLyrics.conf) | Quantumult X 重写 |
 | Shadowrocket | [SpotifyLyrics.sgmodule](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Shadowrocket/script/SpotifyLyrics.sgmodule) | Shadowrocket 模块 |
 
-本地构建的 Surge 模块版本为 `2026.12.30`，Loon 的 Version Date 为 `2026-12-30 08:30:11`。[Loon 正式版安装入口](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/main/Loon/script/SpotifyLyrics.lpx)
+本地构建的 Surge 模块版本为 `2026.12.30.1`，Loon 的 Version Date 为 `2026-12-30 10:33:22`。[Loon 正式版安装入口](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/main/Loon/script/SpotifyLyrics.lpx)
 
 Loon 的插件名称与编号功能描述保持现有 WeatherKit 风格。五个入口的运行脚本均固定到新仓库的完整 Git 提交，哈希见 [runtime-release.json](provenance/runtime-release.json)，不再向旧 Proxy 下载运行脚本。
 

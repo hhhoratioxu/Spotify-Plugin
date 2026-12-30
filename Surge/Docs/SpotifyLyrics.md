@@ -1,6 +1,6 @@
 # SpotifyLyrics · Surge 6
 
-本地构建版本为 `2026.12.30`。iPhone、iPad 和 Mac 使用同一个 Surge 6 模块，插件自动选择各平台的规则。远程订阅的版本以模块详情为准。[SpotifyLyrics Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule)
+本地构建版本为 `2026.12.30.1`。iPhone、iPad 和 Mac 使用同一个 Surge 6 模块，插件自动选择各平台的规则。远程订阅的版本以模块详情为准。[SpotifyLyrics Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule)
 
 可以继续使用 English (UK)、繁体中文或其他语言。插件保留 Spotify 的语言请求，曲名、艺人名和专辑名按应用原样显示。搜索用的名字只在后台处理，歌词译文语言仍由 `TARGET_LANGUAGE` 决定。
 
@@ -16,7 +16,13 @@
 
 中文原词保持，其他语言按目标设置进入翻译。中外文混合句保留中文片段，语言未知的纯汉字保留。Mac 的逐行同步和静态 JSON 歌词可在同一行记录中显示原词和译文。包含逐字时间轴的原词继续使用 Spotify 原有结构。[多语言修复记录](../../docs/translation-2026-11-15.md)
 
-补词优先核对同专辑。列表搜索中的跨专辑结果要求歌名、歌手一致、时长差不超过 1 秒且结果唯一（LRCLIB 完全相同的重复歌词可合并）；LRCLIB 签名接口直接返回的候选经相同身份、时长与版本校验后可用，不要求 Spotify 提供专辑名，但不代表已证明全库唯一，排除混淆的现场、混音及翻唱版本。酷狗不提供专辑信息，仅接受同名、同歌手、时长吻合且录音时长唯一的结果；同一录音的重复歌词上传可合并候选。酷我的长标题只缩短搜索关键词，最终仍核对完整曲名和所有歌手。旧版本的失败缓存会自动失效，已有成功缓存继续使用。
+优先核对同一专辑。跨专辑搜索要求曲名和全部艺人相符、时长差不超过 1 秒，且能确定唯一录音。现场、混音和翻唱版本继续分开核对。
+
+- QQ 音乐会出现同名艺人编号为 0 的记录。插件排除明确无效的署名。剩下多个无法区分的录音时，继续尝试其他来源。
+- 网易云音乐的精选集可能重复收录同一首歌。只有候选曲名、每位艺人的编号、有效 MV 编号及曲库登记的高音质文件大小都相同，且时长与 Spotify 精确到毫秒一致时，才合并这些跨专辑候选。核对只用搜索结果里的元数据，无需下载音频或视频。
+- LRCLIB 可合并时长和歌词证据完全相同的候选。酷狗只接受可核实的唯一时长。酷我只缩短搜索词，最终仍核对完整曲名和所有歌手。
+
+自动模式为 QQ 音乐搜索预留最多 2.4 秒，剩余时间不足时缩短。所有来源共用原有的 7 秒搜索预算，串行查询。旧版未命中的缓存会自动失效，已有成功缓存继续使用。
 
 ## 安装与更新
 
@@ -24,7 +30,7 @@
 
 1. 在 Surge 的「模块」中启用 `SpotifyLyrics`，同一台设备只启用一份歌词处理模块。
 2. 使用已安装且信任的 Surge CA 证书并开启 HTTPS 解密。模块仅加入 `spclient.wg.spotify.com` 和 `*-spclient.spotify.com`。
-3. 在 Surge 模块详情中确认版本 `2026.12.30`，再打开 Spotify 的歌词页。无需选择手机版或 Mac 版。
+3. 在 Surge 模块详情中确认版本 `2026.12.30.1`，再打开 Spotify 的歌词页。无需选择手机版或 Mac 版。
 
 已发布的远程模块可从 [GitHub Dev](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) 加载，实际版本以模块详情为准。远程模块的运行脚本使用固定提交。
 
@@ -44,6 +50,7 @@
 | `NETWORK_MODE` | `online` | online 正常补词与翻译；cache-only 仅使用有效缓存，未缓存的歌曲无法补词，未缓存的句子不联网翻译。不影响 Spotify 自身联网。 可选：`online`, `cache-only`。 |
 | `REPLACE_UNSYNCED` | `true` | 开启：官方只有静态歌词时尝试备用同步源；未匹配保留官方原词。关闭：保留官方静态歌词，完全无词时的补词及翻译仍正常。 可选：`true`, `false`。 |
 | `SOURCE_TRANSLATIONS` | `true` | 目标为简体中文时，可复用逐行严格对齐的来源译文。关闭后使用翻译服务。 |
+| `LOOKUP_LOG` | `false` | 设为 `true` 可在 Surge 脚本日志查看歌词响应状态和来源结果。插件只输出固定状态，不记录歌名、歌词、网址或凭据。 |
 
 Surge 的模块参数页列出了每个选项的中文用途、默认值和常用填法。在该页编辑一次即可应用至所有脚本。繁体中文使用 `TARGET_LANGUAGE=zh-TW`。[Surge 模块参数表](https://manual.nssurge.com/profile/module.html#parameter-tables)
 
@@ -51,7 +58,13 @@ Surge 的模块参数页列出了每个选项的中文用途、默认值和常�
 
 ## 正文上限与验证
 
-本次用《遇见》《晴天》《First Love》的公开曲目资料回放了英区英文和繁体中文两种输入。iOS 与 macOS 的 Surge 脚本在 12 组组合中都选中了预期 QQ 音乐曲目。两端都会保留通过校验的专辑信息，用来处理 Spotify 标为有词、歌词接口随后却返回 404 的情况。回放只用自编的时间轴和文本，真机播放及 iPhone VPN 峰值尚未验证。[回放范围](../../evidence/surge6-simplified-lookup.json)
+在 Mac 的 Surge 脚本测试器中，用《遇见》的真实 Spotify 专辑《上一首情歌 (國語精選)》和空缓存分别核对了 QQ 歌曲搜索结果。模拟 QQ 返回 503 时，网易云也能匹配。测试只联网查公开曲目信息，歌词和时间轴使用自编样本。iOS 分支在 Mac 上回放，实机播放与 iPhone VPN 内存峰值仍待验证。[本次验证记录](../../evidence/surge6-catalog-replay.json)
+
+上一版的《遇见》回放手动指定了 QQ 专辑 `The Moment`，没有覆盖 Spotify 收录在另一张精选集的情况。[旧版回放范围](../../evidence/surge6-simplified-lookup.json)
+
+## 完全没有歌词时
+
+可临时开启「补词日志」，重新打开歌词页，在 Surge 的脚本日志里查找 `[SpotifyLyrics]`。如果没有响应记录，先检查模块是否启用、脚本是否已下载，Spotify 也可能没有发出歌词请求。收到 404 后可继续查看每个来源的结果。若已经出现「已生成补充歌词」但页面仍空白，需进一步核对客户端显示。排查后可关闭日志。无需分享完整网络记录或任何登录信息。
 
 | Surge 平台 | 歌词正文 | 单曲元数据与歌词卡片 | 批量元数据、启动配置与播放器状态 |
 | --- | ---: | ---: | ---: |

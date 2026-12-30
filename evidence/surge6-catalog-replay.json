@@ -1,0 +1,100 @@
+{
+  "version": "2026.12.30.1",
+  "runtime": "628c8e040eda6ec530b29ffad412ae91d56e998b",
+  "moduleSHA256": "f3e887fac6386f8e64d6437705049ba50ed0294dbd3e24d0f99d77621dc176d3",
+  "environment": "Surge Mac 6.13.1 WebView script evaluator. Mock HTTP 404 and in-memory store. No Spotify UI, account, playback, live lyric or audio requests.",
+  "profileChecks": [
+    "conditional",
+    "iOS",
+    "macOS",
+    "iOS zh-TW",
+    "iOS with lookup logging"
+  ],
+  "qq": {
+    "scope": "Patched lookup before adding optional logs. Actual QQ catalog search, self-authored timed text.",
+    "rows": [
+      {
+        "title": "遇見",
+        "album": null,
+        "mockSystem": "iOS",
+        "mockLanguage": "en-GB",
+        "selectedCatalogID": "001xJbdb2MBaaz",
+        "response": 200,
+        "elapsedMs": 1600
+      },
+      {
+        "title": "遇見",
+        "album": "上一首情歌 (國語精選)",
+        "mockSystem": "iOS",
+        "mockLanguage": "zh-TW",
+        "selectedCatalogID": "001xJbdb2MBaaz",
+        "response": 200,
+        "elapsedMs": 1804
+      },
+      {
+        "title": "遇見",
+        "album": "上一首情歌 (國語精選)",
+        "mockSystem": "macOS",
+        "mockLanguage": "en-GB",
+        "selectedCatalogID": "001xJbdb2MBaaz",
+        "response": 200,
+        "elapsedMs": 578
+      },
+      {
+        "title": "First Love",
+        "album": "First Love",
+        "mockSystem": "iOS",
+        "mockLanguage": "en-GB",
+        "selectedCatalogID": "0029CVxG4QngaW",
+        "response": 200,
+        "elapsedMs": 1178
+      },
+      {
+        "title": "晴天",
+        "album": null,
+        "mockSystem": "macOS",
+        "mockLanguage": "zh-TW",
+        "selectedCatalogID": "0039MnYb0qxYhV",
+        "response": 200,
+        "elapsedMs": 1400
+      }
+    ]
+  },
+  "netease": {
+    "scope": "Patched lookup with optional logs enabled. Simulated QQ HTTP 503, actual NetEase catalog search, self-authored timed text.",
+    "rows": [
+      {
+        "title": "遇見",
+        "album": null,
+        "mockSystem": "iOS",
+        "mockLanguage": "en-GB",
+        "selectedCatalogID": "454828887",
+        "response": 200,
+        "elapsedMs": 1569
+      },
+      {
+        "title": "遇見",
+        "album": "上一首情歌 (國語精選)",
+        "mockSystem": "macOS",
+        "mockLanguage": "en-GB",
+        "selectedCatalogID": "454828887",
+        "response": 200,
+        "elapsedMs": 421
+      },
+      {
+        "title": "遇見",
+        "album": "上一首情歌 (國語精選)",
+        "mockSystem": "iOS",
+        "mockLanguage": "zh-TW",
+        "selectedCatalogID": "454828887",
+        "response": 200,
+        "elapsedMs": 359
+      }
+    ]
+  },
+  "limitations": [
+    "Manual cold-start and compilation fixtures, not a connected phone.",
+    "Later attempt to repeat QQ evaluator checks after adding logging timed out at the Surge controller. Packaged script paths are covered separately by offline regression."
+  ],
+  "iosPeakBytes": null
+}

@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-30T00:31:26.207Z",
+  "recordedAt": "2026-12-30T02:37:36.592Z",
   "scope": "Copy outside Proxy with no Git database and freshly installed locked dependencies; build and fixture tests only",
   "parentGitAvailable": false,
   "commands": [
@@ -13,8 +13,8 @@
         "--no-fund"
       ],
       "exitCode": 0,
-      "durationMs": 842,
-      "tail": "\nadded 11 packages in 641ms\n\n"
+      "durationMs": 351,
+      "tail": "\nadded 11 packages in 263ms\n\n"
     },
     {
       "label": "build",
@@ -23,8 +23,8 @@
         "tools/build.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 8323,
-      "tail": "{\"built\":19,\"core\":\"3.2.2\",\"patch\":\"simplified-catalog-search\",\"published\":false}\n\n"
+      "durationMs": 6330,
+      "tail": "{\"built\":19,\"core\":\"3.2.2\",\"patch\":\"surge-catalog-identity-timeouts\",\"published\":false}\n\n"
     },
     {
       "label": "memory-fixture-build",
@@ -33,8 +33,8 @@
         "Loon/Development/SpotifyNativeMemory20261114/prepare.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 1153,
-      "tail": "{\"path\":\"/verselyrics-native-8e29e28b55\",\"cases\":18,\"productionStorageAccessed\":false}\n\n"
+      "durationMs": 964,
+      "tail": "{\"path\":\"/verselyrics-native-459ee4fe5b\",\"cases\":18,\"productionStorageAccessed\":false}\n\n"
     },
     {
       "label": "memory-fixture-preflight",
@@ -43,7 +43,7 @@
         "Loon/Development/SpotifyNativeMemory20261114/preflight-offline.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 886,
+      "durationMs": 789,
       "tail": "{\"completed\":72,\"matched\":72,\"networkRequests\":0,\"nativeAcceptance\":false}\n\n"
     },
     {
@@ -53,8 +53,8 @@
         "tools/test.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 1746,
-      "tail": ".........\n----------------------------------------------------------------------\nRan 9 tests in 0.013s\n\nOK\n......\n----------------------------------------------------------------------\nRan 6 tests in 0.000s\n\nOK\n...\n----------------------------------------------------------------------\nRan 3 tests in 0.002s\n\nOK\n"
+      "durationMs": 1491,
+      "tail": ".........\n----------------------------------------------------------------------\nRan 9 tests in 0.004s\n\nOK\n......\n----------------------------------------------------------------------\nRan 6 tests in 0.000s\n\nOK\n...\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nOK\n"
     },
     {
       "label": "current-core-compatibility",
@@ -63,8 +63,8 @@
         "tools/test-current-core.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 2045,
-      "tail": "{\"recordedAt\":\"2026-12-30T00:31:42.269Z\",\"scope\":\"Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged\",\"tests\":1011,\"passed\":1011,\"failed\":0,\"skipped\":0,\"excludedByRequestedPolicy\":8,\"supersededAssertions\":8,\"replacementTests\":[\"tools/translation-policy.test.mjs\",\"tools/translation-native.test.mjs\"],\"success\":true}\n\n"
+      "durationMs": 1186,
+      "tail": "{\"recordedAt\":\"2026-12-30T02:37:47.975Z\",\"scope\":\"Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged\",\"tests\":1011,\"passed\":1011,\"failed\":0,\"skipped\":0,\"excludedByRequestedPolicy\":8,\"supersededAssertions\":8,\"replacementTests\":[\"tools/translation-policy.test.mjs\",\"tools/translation-native.test.mjs\"],\"success\":true}\n\n"
     },
     {
       "label": "baseline",
@@ -73,17 +73,17 @@
         "tools/test-baseline.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 11053,
-      "tail": "1..2248\n# tests 2248\n# suites 0\n# pass 2248\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 6880.705666\n\n\n"
+      "durationMs": 7989,
+      "tail": "1..2248\n# tests 2248\n# suites 0\n# pass 2248\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 4790.994\n\n\n"
     }
   ],
   "success": true,
   "nativeAcceptance": false,
   "regression": {
-    "recordedAt": "2026-12-30T00:31:39.793Z",
+    "recordedAt": "2026-12-30T02:37:46.505Z",
     "node": {
-      "tests": 815,
-      "passed": 799,
+      "tests": 824,
+      "passed": 808,
       "failed": 0,
       "skipped": 16,
       "cancelled": 0
@@ -113,7 +113,7 @@
     "scope": "Offline VM/fixtures and Python unit tests; packaged client modules use mocks; no native Loon or Spotify actions"
   },
   "baseline": {
-    "recordedAt": "2026-12-30T00:31:53.317Z",
+    "recordedAt": "2026-12-30T02:37:55.954Z",
     "sourceCommit": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
     "restoredFiles": 125,
     "tests": 2248,
@@ -122,7 +122,7 @@
     "scope": "Historical source in a temporary directory; synthetic transport; not native Spotify acceptance"
   },
   "currentCore": {
-    "recordedAt": "2026-12-30T00:31:42.269Z",
+    "recordedAt": "2026-12-30T02:37:47.975Z",
     "scope": "Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged",
     "tests": 1011,
     "passed": 1011,
@@ -147,12 +147,12 @@
   },
   "build": {
     "core": "3.2.2",
-    "patch": "simplified-catalog-search",
+    "patch": "surge-catalog-identity-timeouts",
     "displayName": "SpotifyLyrics",
     "inputs": "maintained src/build.mjs and shared core; local source snapshots for historical diagnostics; no parent Git lookup",
     "network": "none",
     "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-    "runtimeCommit": "fcc3fb14144408ce442adf3ddc7ba2d0489bd4d4",
+    "runtimeCommit": "628c8e040eda6ec530b29ffad412ae91d56e998b",
     "subscriptionURLsChanged": true,
     "artifacts": [
       {
@@ -172,8 +172,8 @@
       },
       {
         "path": "Egern/script/SpotifyLyrics/spotify-lyrics.js",
-        "bytes": 99396,
-        "sha256": "135b4175ae2cb9c9eec54cf9c7b53b3365aef487c05ac9dfa6743e34cdcae15d"
+        "bytes": 100838,
+        "sha256": "204a14d6ffe9551b19a651fea1403fb5987213fbf9cf9b6e58c8a1bd4f8222d5"
       },
       {
         "path": "Loon/script/SpotifyLyrics.Entry.js",
@@ -187,13 +187,13 @@
       },
       {
         "path": "Loon/script/SpotifyLyrics.js",
-        "bytes": 109422,
-        "sha256": "54fab135b27efac48774e04687007ac87c1fcf12922d78bee80093eb8d9d73da"
+        "bytes": 110869,
+        "sha256": "409442fdee0b8e8112c2a94140118cc5dcaeeb6b15768237fda17205a94a33a7"
       },
       {
         "path": "Loon/script/SpotifyLyrics.Mac.js",
-        "bytes": 128871,
-        "sha256": "5faad3e2b373af9b8a6052b32eb9d329b9d709c93bedd40969bce691e9c973f0"
+        "bytes": 130318,
+        "sha256": "49a05561920a32909586ec917ada44aa087826f76b6580e920db2371af52fed5"
       },
       {
         "path": "Loon/script/SpotifyLyrics.Request.Mac.js",
@@ -212,8 +212,8 @@
       },
       {
         "path": "QuantumultX/script/SpotifyLyrics.js",
-        "bytes": 110183,
-        "sha256": "c73de42cfb382ec2bd56a187f6ce913fdb7924425e161bb97bdaa557216400c6"
+        "bytes": 111630,
+        "sha256": "20772d1b417eb2c269fe0dee12510263c487635c08c3a2ef4586591f87447995"
       },
       {
         "path": "QuantumultX/script/SpotifyLyrics.Request.js",
@@ -227,8 +227,8 @@
       },
       {
         "path": "Shadowrocket/script/SpotifyLyrics.js",
-        "bytes": 109236,
-        "sha256": "b92f5967ca950efe746adf57240f41409f2cac07087f44a06c160759b52a200e"
+        "bytes": 110683,
+        "sha256": "95d4aa8fe505f978e35d3f8d3ce3f1b080ddcab9d51602c70966c6c699fb6590"
       },
       {
         "path": "Shadowrocket/script/SpotifyLyrics.Request.js",
@@ -242,8 +242,8 @@
       },
       {
         "path": "Surge/script/SpotifyLyrics.js",
-        "bytes": 125691,
-        "sha256": "26f4a1dadd847f08f170244e7558a2406d967545ade986346cb2ca67e78a4200"
+        "bytes": 127296,
+        "sha256": "864310ba96e72fe8181725f44b51d76869b17332809ac7be065a39a601ee01d4"
       },
       {
         "path": "Surge/script/SpotifyLyrics.Request.js",
@@ -254,11 +254,11 @@
     "sourceInputs": [
       {
         "path": "src/build.mjs",
-        "sha256": "70677731598ed8d88c1cddbe3fed593320685dde35d74685e2007955ac84ca95"
+        "sha256": "2c9d0371607f5f6653b568a57aeb676a221ed827aed9d3248b7183a8693f8eb5"
       },
       {
         "path": "src/spotify-lyrics.js",
-        "sha256": "aaca9e7405a60e6d522665ece11828d0e5a6e60fd6302c144d5bc1792105da46"
+        "sha256": "8dc8964c914472ba58a04f5a431543df6d0e389ccb1d3e1d63af48151d609bb9"
       },
       {
         "path": "src/native-adapter.js",

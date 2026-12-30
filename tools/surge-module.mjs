@@ -7,7 +7,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const runtimeDir='Surge/script/';
 const localPath='script/SpotifyLyricsSurge6/';
 const names={request:'SpotifyLyrics.Request.js',lyrics:'SpotifyLyrics.js',entry:'SpotifyLyrics.Entry.js'};
-export const surgeVersion='2026.12.30';
+export const surgeVersion='2026.12.30.1';
 const settings={
   TRANSLATION_ENABLED:{value:'true',label:'歌词翻译',help:'翻译非中文歌词，保留中文原词。'},
   TARGET_LANGUAGE:{value:'zh-CN',label:'翻译语言',help:'zh-CN 简体中文、zh-TW 繁体中文、en 英文、ja 日文、ko 韩文。'},
@@ -21,6 +21,7 @@ const settings={
   FETCH_ARTWORK_COLOR:{value:'true',label:'读取封面配色',help:'缺少配色时联网取色。关闭后使用已缓存配色或中性灰。'},
   MEMORY_MODE:{value:'standard',label:'缓存容量',help:'standard 最多 128 条、64,000 字符，compact 最多 64 条、32,000 字符。'},
   PREFERRED_SOURCE:{value:'auto',label:'优先歌词源',help:'备用歌词源设为 auto 时，可填写一个来源代码优先查询，其他来源继续尝试。'},
+  LOOKUP_LOG:{value:'false',label:'补词日志',help:'排查无词时设为 true，在 Surge 脚本日志查看响应状态和各来源结果。默认关闭，插件不记录歌曲、歌词、网址或凭据。'},
 };
 export const surgeDefaults=Object.fromEntries(Object.entries(settings).map(([name,{value}])=>[name,value]));
 const overview=[
@@ -30,7 +31,7 @@ const overview=[
   '3. 手机正文限量。过大的响应由 Spotify 原样接收。',
   '4. Mac 逐行双语。在可兼容的歌词中同时显示原词和译文。',
   '使用时需开启 Surge 的 HTTPS 解密。',
-  '更新于 2026-12-30 08:30:11（UTC+8）。',
+  '更新于 2026-12-30 10:33:22（UTC+8）。',
 ].join('　');
 
 const host=String.raw`^https://(?:spclient\.wg|[a-z0-9-]+-spclient)\.spotify\.com(?::443)?/`;
