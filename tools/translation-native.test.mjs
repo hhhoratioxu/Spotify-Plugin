@@ -106,11 +106,14 @@ for(const client of ['Loon','Mac','Surge','Egern'])for(const provider of ['qq','
   const lyric='[00:01.00]海の灯りが揺れる\n[00:03.20]夜の庭で歩く',translated='[00:01.00]海上的灯光摇曳\n[00:03.20]在夜晚的花园行走';
   const r=await nativeTranslation(client,{stage,body:Buffer.from('missing'),status:404,store,env:{FALLBACK_PROVIDER:provider,FETCH_ARTWORK_COLOR:false},sourceReply:value=>{
     assert.ok(!value.includes('translate.googleapis.com'),'aligned source rows must need no translator');
+    if(value==='https://open.spotify.com/embed/track/'+id)return {status:404,body:''};
     if(value.includes('/soso/'))return {body:JSON.stringify({code:0,data:{song:{list:[{songmid:'SYNTHETIC',songname:meta.title,singer:[{name:meta.artists[0]}],albumname:meta.album,interval:180}]}}})};
     if(value.includes('/cloudsearch/'))return {body:JSON.stringify({code:200,result:{songs:[{id:9,name:meta.title,ar:[{name:meta.artists[0]}],al:{name:meta.album},dt:180000}]}})};
     return {body:JSON.stringify(provider==='qq'?{code:0,lyric,trans:translated}:{code:200,lrc:{lyric},tlyric:{lyric:translated}})};
   }});
-  assert.equal(r.calls.length,2);assert.equal(r.done,1);
+  const sourceHost=provider==='qq'?'c.y.qq.com':'music.163.com';
+  assert.deepEqual(r.calls.map(c=>new URL(c.url).hostname),[...(client==='Surge'?['open.spotify.com']:[]),sourceHost,sourceHost]);
+  assert.equal(r.done,1);
   assert.deepEqual(alternatives(r.bytes,'json'),[{language:'zh-CN',lines:['海上的灯光摇曳','在夜晚的花园行走']}]);
 });
 

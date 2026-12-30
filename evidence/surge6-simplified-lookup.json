@@ -1,0 +1,96 @@
+{
+  "version": "2026.12.30",
+  "runtime": "fcc3fb14144408ce442adf3ddc7ba2d0489bd4d4",
+  "moduleSHA256": "450f60bc82be18d765381d72a2da331707ce60e2d4de34b162993e39957e0c13",
+  "localModuleSHA256": "0fe0edef6e15167be3c0f3bf8cb0182449b40448fdb5272f510794c56ecded92",
+  "requestScriptUnchangedFrom": "b33d205",
+  "scope": "Sanitized public Spotify and QQ catalog fields, supplied album names, synthetic lyric responses. Native-shaped JavaScript VM replay only. No installed profile, account, audio, or live lyric service used.",
+  "tests": [
+    {
+      "platforms": [
+        "iOS",
+        "macOS"
+      ],
+      "locale": "en-GB",
+      "track": "2XW8w751K6qv3WaIaRAbUW",
+      "title": "遇見",
+      "artist": "Stefanie Sun",
+      "albumFixture": "The Moment",
+      "query": "遇见 孙燕姿",
+      "selectedQQSongmid": "001xJbdb2MBaaz"
+    },
+    {
+      "platforms": [
+        "iOS",
+        "macOS"
+      ],
+      "locale": "zh-TW",
+      "track": "2XW8w751K6qv3WaIaRAbUW",
+      "title": "遇見",
+      "artist": "孫燕姿",
+      "albumFixture": "The Moment",
+      "query": "遇见 孙燕姿",
+      "selectedQQSongmid": "001xJbdb2MBaaz"
+    },
+    {
+      "platforms": [
+        "iOS",
+        "macOS"
+      ],
+      "locale": "en-GB",
+      "track": "5pIcwtJYNJx93l420oR2Vm",
+      "title": "晴天",
+      "artist": "Jay Chou",
+      "albumFixture": "葉惠美",
+      "query": "晴天 周杰伦",
+      "selectedQQSongmid": "0039MnYb0qxYhV"
+    },
+    {
+      "platforms": [
+        "iOS",
+        "macOS"
+      ],
+      "locale": "zh-TW",
+      "track": "5pIcwtJYNJx93l420oR2Vm",
+      "title": "晴天",
+      "artist": "周杰倫",
+      "albumFixture": "葉惠美",
+      "query": "晴天 周杰伦",
+      "selectedQQSongmid": "0039MnYb0qxYhV"
+    },
+    {
+      "platforms": [
+        "iOS",
+        "macOS"
+      ],
+      "locale": "en-GB",
+      "track": "39HrUxcvKF3jtLz7fUDWXc",
+      "title": "First Love",
+      "artist": "Hikaru Utada",
+      "albumFixture": "First Love",
+      "query": "First Love 宇多田光",
+      "selectedQQSongmid": "0029CVxG4QngaW"
+    },
+    {
+      "platforms": [
+        "iOS",
+        "macOS"
+      ],
+      "locale": "zh-TW",
+      "track": "39HrUxcvKF3jtLz7fUDWXc",
+      "title": "First Love",
+      "artist": "宇多田光",
+      "albumFixture": "First Love",
+      "query": "First Love 宇多田光",
+      "selectedQQSongmid": "0029CVxG4QngaW"
+    }
+  ],
+  "profileChecks": {
+    "conditional": "OK",
+    "IOS": "OK",
+    "MACOS": "OK",
+    "IOS-ZH-TW": "OK"
+  },
+  "devicePlayback": false,
+  "iPhoneVPNPeakBytes": null
+}

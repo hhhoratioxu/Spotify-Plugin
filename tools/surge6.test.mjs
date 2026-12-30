@@ -66,7 +66,7 @@ test('Surge module exposes the preserved defaults and one request script with no
 test('Surge metadata describes the module functions and all declared settings',()=>{
   const lines=profile.split('\n');
   const overview=lines.find(line=>line.startsWith('#!desc='));
-  for (const feature of ['同步补词','歌词翻译','手机正文限量','Mac 逐行双语','HTTPS 解密']) assert.ok(overview.includes(feature),feature);
+  for (const feature of ['同步补词','简体中文曲名','Spotify 显示语言不变','歌词翻译','手机正文限量','Mac 逐行双语','HTTPS 解密']) assert.ok(overview.includes(feature),feature);
 
   const help=lines.find(line=>line.startsWith('#!arguments-desc=')).split('　').slice(1);
   const documented=help.map((item,index)=>{
