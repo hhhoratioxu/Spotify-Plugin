@@ -25,7 +25,7 @@ const EXTENDED_URL = new RegExp("^https://(" + HOST + ")(?::443)?/extended-metad
 const SCROLL_URL = new RegExp("^https://(" + HOST + ")(?::443)?/scrollsita/v1/scroll/spotify(?::|%3[aA])track(?::|%3[aA])([0-9A-Za-z]{22})/?(?:\\?.*)?$");
 const LANGUAGES = ["zh-CN", "zh-TW", "en", "ja", "ko", "fr", "de", "es", "pt", "it", "ru", "ar", "hi", "id", "vi", "th", "tr", "nl", "pl", "sv", "uk", "he", "fa", "ms", "el"];
 const SOURCES = { lrclib: "LRCLIB", qq: "QQ 音乐", netease: "网易云音乐", kugou: "酷狗音乐", kuwo: "酷我音乐", lyricsovh: "lyrics.ovh" };
-const SOURCE_REVISION = 12;
+const SOURCE_REVISION = 13;
 const SOURCE_REQUEST_LIMIT = 12;
 const SOURCE_BYTE_LIMIT = 256 * 1024;
 const NEW_SOURCE_LIMIT = 96 * 1024;
@@ -81,20 +81,30 @@ function hanVariant(cp, tables) {
   }
   return cp;
 }
-function foldHan(input) {
+function catalogVariant(cp) {
+  // Common Taiwan/Hong Kong spellings absent from the single-target Unihan
+  // table. Keep the two BMP strings aligned, without allocating a second map.
+  const from = "亙佈佔侷倖僱兇剷勳卹唸喫噹奬崑廻彿復徬悽慾戰搆搾摺昇暱樑歎氾汙洩淒淨湧溼瀰燄燉燬燻牀獃瑯癒癡盃眞砲硏祕簷籐粧糰線緻繡罣羣羨翺脣臥舖菸蒐蘋蘭蠍蠔裡註証詠誌譁豔貍買賬贓蹟蹤週遊醃鉤錶鍾鑽開関闆闢陞霑韻願颱餘餚鬨鬭鱷麯齣";
+  const to   = "亘布占局幸雇凶铲勋恤念吃当奖昆回佛复彷凄欲战构榨折升昵梁叹泛污泄凄净涌湿弥焰炖毁熏床呆琅愈痴杯真炮研秘檐藤妆团线致绣挂群羡翱唇卧铺烟搜苹兰蝎蚝里注证咏志哗艳狸买账赃迹踪周游腌钩表钟钻开关板辟升沾韵愿台余肴哄斗鳄曲出";
+  const i = from.indexOf(String.fromCharCode(cp));
+  return i < 0 ? cp : to.charCodeAt(i);
+}
+function foldHan(input, catalog = false) {
   if (!/[\u3400-\u9fff\u{20000}-\u{3ffff}]/u.test(input)) return input;
   const tables = hanTables();
   // Reuse unchanged spans. Most catalog candidates are already simplified;
   // they need no character strings, iterator pairs or rebuilt output string.
   let output = "", start = 0;
   for (let i = 0; i < input.length;) {
-    const at = i, cp = input.codePointAt(i), mapped = hanVariant(cp,tables);
+    const at = i, cp = input.codePointAt(i);
+    let mapped = hanVariant(cp,tables);
+    if (catalog && mapped === cp && cp >= 0x4e00 && cp <= 0x9fff) mapped = catalogVariant(cp);
     i += cp > 65535 ? 2 : 1;
     if (mapped !== cp) { output += input.slice(start,at) + String.fromCodePoint(mapped); start = i; }
   }
   return start ? output + input.slice(start) : input;
 }
-function metadataNormal(value) { return normal(foldHan(clean(value).normalize("NFKC"))); }
+function metadataNormal(value) { return normal(foldHan(clean(value).normalize("NFKC"),true)); }
 function header(h, name) {
   if (typeof h?.get === "function") return h.get(name) || "";
   const k = Object.keys(h || {}).find(k => k.toLowerCase() === name.toLowerCase());
@@ -1259,14 +1269,34 @@ function sourceCandidates(meta, records, metadataOf, options) {
   return equivalent.length > 1 && options?.sameEvidence && equivalent.every(r => options.sameEvidence(equivalent[0], r)) ? [equivalent[0]] : [];
 }
 function alternateVersion(album) { return /(?:\b(?:live|concert|tour|remix|remaster(?:ed)?|acoustic|demo|karaoke|instrumental|cover)\b|现场|現場|演唱会|演唱會|伴奏|翻唱|混音|不插电|不插電|ライブ|ライヴ|リミックス|カバー|インストゥルメンタル|라이브|리믹스|커버|인스트루멘탈)/i.test(clean(album)); }
+function chineseLabel(value) {
+  return /\p{Script=Han}/u.test(value) && !/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(value);
+}
+function domesticArtist(value) {
+  const name = sourceArtistName(value);
+  const pair = /[（(]/.test(name) && bilingualArtistPair(name);
+  return pair && chineseLabel(pair[1]) && !alternateVersion(pair[1]) ? pair[1] : name;
+}
+function domesticLookup(provider) {
+  return provider === "qq" || provider === "netease" || provider === "kugou" || provider === "kuwo";
+}
 function sourceSearch(meta, compact = false) {
   // Kuwo's search loses the relevant result for long soundtrack subtitles and
   // all credited performers. Broaden only the query; matching still uses every
   // original title/version, artist, album and duration field below.
-  const original = recordingTitle(meta.title), title = compact ? original.replace(/\s+[-–—]\s+.*$|[（(].*$|-《.*$/u, "").trim() || original : original;
-  const names = sourceArtistCredits(meta);
+  // Spotify sometimes localizes just the title or just the artists. Keep a
+  // Chinese field already present in the app. Select a complete credit list,
+  // never pair artists by index across differently ordered localizations.
+  const display = meta.originalSpelling ? null : meta.display;
+  const original = recordingTitle(display && chineseLabel(display.title) && !chineseLabel(meta.title) ? display.title : meta.title);
+  const title = compact ? original.replace(/\s+[-–—]\s+.*$|[（(].*$|-《.*$/u, "").trim() || original : original;
+  let names = (meta.catalog?.domesticNames ?? meta.catalog?.names ?? meta.artists).map(domesticArtist);
+  if (display && !meta.catalog && !names.every(chineseLabel)) {
+    const other = display.artists.map(domesticArtist);
+    if (other.filter(chineseLabel).length > names.filter(chineseLabel).length) names = other;
+  }
   const singer = compact ? names[0] : names.join(" ");
-  return foldHan(title + " " + singer);
+  return foldHan((title + " " + singer).normalize("NFKC"),true);
 }
 function lyricBase64(value) {
   // Decode only the small UTF-8 LRC format, never compressed KRC. No atob,
@@ -1468,12 +1498,22 @@ function matchedCandidate(state) {
   // verified, give the download its own window within the same total budget.
   if (Number.isFinite(state.lookupDeadline)) state.deadline = Math.min(state.lookupDeadline,Math.max(state.deadline,Date.now()+1800));
 }
+function qqArtistName(artist) {
+  // Some QQ credits append the native Japanese name to the Chinese name.
+  // Accept only a single name with a shared Han surname and a kana ending.
+  // Keep mixed credits, version labels and other qualifiers intact.
+  const name = clean(artist?.name);
+  if (!name || name.length > 256) throw new Error("qq-artist");
+  if (!/[（(]/.test(name) || alternateVersion(name)) return name;
+  const pair = /^((\p{Script=Han}{2,12})\p{Script=Han}{1,8})\s*\(\2[\p{Script=Hiragana}\p{Script=Katakana}ー]{1,16}\)$/u.exec(name.normalize("NFKC"));
+  return pair ? pair[1] : name;
+}
 // Search frames return only the two accepted IDs. Catalog objects, artwork,
 // descriptions and nonselected candidates do not survive the lyric await.
 async function qqCandidates(ctx,meta,state,headers) {
   const data = await json(ctx, "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?" + query({ w: sourceSearch(meta), format: "json", n: 10, p: 1, t: 0 }), state, {headers});
   if(data.code!==0||!Array.isArray(data.data?.song?.list))throw new Error("qq-format");
-  return sourceCandidates(meta,data.data.song.list,s=>({title:s.songname,artists:(s.singer||[]).map(a=>a.name),album:s.albumname,duration:s.interval})).slice(0,2).map(s=>s.songmid).filter(id=>/^[0-9A-Za-z]{1,32}$/.test(id));
+  return sourceCandidates(meta,data.data.song.list,s=>({title:s.songname,artists:(s.singer||[]).map(qqArtistName),album:s.albumname,duration:s.interval})).slice(0,2).map(s=>s.songmid).filter(id=>/^[0-9A-Za-z]{1,32}$/.test(id));
 }
 function neteaseArtistAliasesMatch(meta, record) {
   const credits = record.ar;
@@ -1710,36 +1750,41 @@ function verifiedRecordingCredits(catalog, meta, isrc) {
   const original = bilingualArtistNames(meta.artists,false), credits = selected[0]["artist-credit"];
   if (!original?.length || !Array.isArray(credits) || credits.length !== original.length || credits.length > 8) return null;
 
-  const names = [], groups = [], artistIds = new Set();
+  const names = [], domesticNames = [], groups = [], artistIds = new Set();
   const prefersHan = /\p{Script=Han}/u.test(meta.title) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(meta.title);
   for (const credit of credits) {
     const artist = credit?.artist;
     if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(str(artist?.id)) || artistIds.has(artist.id)) return null;
     artistIds.add(artist.id);
     const labels = [], keys = [];
-    function include(value) {
+    let chineseAlias;
+    function include(value,locale) {
       const label = clean(value);
       if (!label || label.length > 128 || /[\u0000-\u001f]/.test(label)) return;
       const key = metadataArtist(label);
       if (key && !keys.includes(key)) { keys.push(key); labels.push(label); }
+      if (!chineseAlias && key && /^zh(?:[-_]|$)/i.test(str(locale)) && chineseLabel(label)) chineseAlias = label;
     }
     include(credit.name);
     include(artist.name);
     if (Array.isArray(artist.aliases)) for (let i = 0; i < Math.min(32,artist.aliases.length) && keys.length < 12; i++) {
       const alias = artist.aliases[i];
-      if (alias && alias.ended !== true && (alias.type === "Artist name" || alias.type == null)) include(alias.name);
+      if (alias && alias.ended !== true && (alias.type === "Artist name" || alias.type == null)) include(alias.name,alias.locale);
     }
     if (!labels.length || groups.some(previous => previous.some(key => keys.includes(key)))) return null;
     groups.push(keys);
     const localName = prefersHan && labels.find(label => asianArtistName(label) && /\p{Script=Han}/u.test(label));
     names.push(sourceArtistName(localName || labels[0]));
+    // An English song can still have a registered Chinese artist credit.
+    // Keep the original names for international searches and validation.
+    domesticNames.push(chineseAlias || names[names.length-1]);
   }
   // An exact link to the Spotify track also joins records whose display
   // credits do not overlap. Otherwise every Spotify credit must be proven
   // by the catalog, in addition to the ISRC, title and duration.
   if (!linked.length && !sameCreditGroups(original,groups) &&
       !(meta.display && sameCreditGroups(bilingualArtistNames(meta.display.artists,false),groups))) return null;
-  return {names,groups,title:selected[0].title};
+  return {names,domesticNames,groups,title:selected[0].title};
 }
 async function recordingCredits(ctx, meta, state, lookupDeadline, sourceBudget) {
   const isrc = catalogISRC(meta.isrc);
@@ -1766,8 +1811,8 @@ async function backup(ctx, meta, state, timedOnly = false) {
   const sourceBudget = {requests:0,bytes:0}; state.sourceUsage = sourceBudget;
   const lookupDeadline = Math.min(state.deadline - 1200,Date.now() + 7000);
   const localeKey = ctx.catalogLanguage && "catalog:"+ctx.catalogLanguage+":"+meta.id;
-  const savedLocale = localeKey && state.cache.get(localeKey);
-  let searchMeta = savedLocale ? localizedSearchMetadata(meta,savedLocale) : meta;
+  const savedLocale = localeKey && localizedSearchMetadata(meta,state.cache.get(localeKey));
+  let searchMeta = savedLocale || meta;
   let needsLocale = Boolean(localeKey && !savedLocale);
   async function loadLocale() {
     if (!needsLocale) return searchMeta;
@@ -1777,8 +1822,11 @@ async function backup(ctx, meta, state, timedOnly = false) {
       const local = await publicTrackIdentity(ctx,meta.id,{
         ...state,sourceBudget,deadline:Math.min(lookupDeadline,Date.now()+1200)
       });
-      state.cache.put(localeKey,local,86400000);
-      searchMeta = localizedSearchMetadata(meta,local);
+      const verified = localizedSearchMetadata(meta,local);
+      if (verified) {
+        searchMeta = verified;
+        state.cache.put(localeKey,local,86400000);
+      } else state.localeUnavailable = true;
     }
     catch (error) {
       if (["network-busy","transport-pending","work-superseded"].includes(error.message)) throw error;
@@ -1802,6 +1850,14 @@ async function backup(ctx, meta, state, timedOnly = false) {
   for (let i = 0; i < eligible.length; i++) {
     const provider = eligible[i];
     try {
+      // Domestic services can reject the display spelling outright. Resolve
+      // missing Chinese names once, before the first such search. A complete
+      // Chinese credit only needs on-device character conversion.
+      const domestic = domesticLookup(provider);
+      if (domestic && needsLocale && sourceBudget.requests + eligible.length-i < SOURCE_REQUEST_LIMIT &&
+          (!chineseLabel(searchMeta.title) || searchMeta.artists.some(name => !chineseLabel(domesticArtist(name))))) {
+        await loadLocale();
+      }
       // Reserve time for the remaining sources; a slow first source must not
       // consume the entire request deadline before the remaining sources run.
       const budget = Math.min(2500, Math.max(i === 0 ? 1600 : 250, (lookupDeadline - Date.now()) / (eligible.length - i)));
@@ -1815,10 +1871,12 @@ async function backup(ctx, meta, state, timedOnly = false) {
       // second spelling per track, leaving at least one request per later source.
       if (!doc && searchMeta.display && !triedDisplay && provider !== "lrclib" &&
           limit-options.attemptBudget.requests >= 2 && Date.now()+250 < lookupDeadline) {
-        triedDisplay = true;
-        const other = firstIdentity === searchMeta ? {...meta,display:{title:searchMeta.title,titleKey:metadataNormal(recordingTitle(searchMeta.title)),artists:searchMeta.artists}} : searchMeta;
-        options.deadline = Math.min(lookupDeadline,Date.now()+budget);
-        doc = await sourceLyrics(ctx,provider,other,options);
+        const other = firstIdentity === searchMeta ? {...meta,originalSpelling:true,display:{title:searchMeta.title,titleKey:metadataNormal(recordingTitle(searchMeta.title)),artists:searchMeta.artists}} : searchMeta;
+        if (!domestic || sourceSearch(firstIdentity,provider==="kuwo") !== sourceSearch(other,provider==="kuwo")) {
+          triedDisplay = true;
+          options.deadline = Math.min(lookupDeadline,Date.now()+budget);
+          doc = await sourceLyrics(ctx,provider,other,options);
+        }
       }
       const available = SOURCE_REQUEST_LIMIT - sourceBudget.requests - (eligible.length - i - 1);
       if (!doc && canResolveCredits && !lookedUpCredits && available >= 3 && Date.now() + 1700 < lookupDeadline) {
@@ -1958,10 +2016,10 @@ async function publicMetadata(ctx,id,state) {
 // Spotify can localize the title and the entire artist credit independently of
 // the lyrics language. Join the two official views by track ID, never by spelling.
 function localizedSearchMetadata(meta,local) {
-  if (local.id !== meta.id || !Number.isFinite(local.duration) || Math.abs(local.duration-meta.duration)>1 ||
+  if (local?.id !== meta.id || !Number.isFinite(local.duration) || Math.abs(local.duration-meta.duration)>1 ||
       meta.isrc && local.isrc && meta.isrc !== local.isrc || !Array.isArray(local.artists) ||
       local.artists.length !== meta.artists.length || !local.artists.every(name => typeof name === "string" && name.trim() && name.length <= 256) ||
-      typeof local.title !== "string" || !local.title.trim() || local.title.length>1024 || !compatibleTitleAlias(meta.title,local.title)) return meta;
+      typeof local.title !== "string" || !local.title.trim() || local.title.length>1024 || !compatibleTitleAlias(meta.title,local.title)) return null;
   if (local.title === meta.title && local.artists.every((name,i)=>name===meta.artists[i])) return meta;
   return {...meta,title:local.title,artists:local.artists,display:{
     title:meta.title,titleKey:metadataNormal(recordingTitle(meta.title)),artists:meta.artists

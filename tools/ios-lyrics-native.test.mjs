@@ -48,7 +48,8 @@ for(const client of ['Loon','Surge'])test(client+' mobile track JSON retains unt
 
 for(const client of ['Loon','Surge'])test(client+' mobile entry passes through malformed, oversized, conflicting and restricted JSON and leaves the cache alone',()=>{
   for(const doc of [
-    {...meta,has_lyrics:true},{...meta,gid:'f'.repeat(32)},{...meta,hasLyrics:false},
+    ...(client==='Loon'?[{...meta,has_lyrics:true}]:[]),{...meta,gid:'f'.repeat(32)},{...meta,hasLyrics:false},
+    {...meta,has_lyrics:true,restriction:[{catalogue:'account'}]},{...meta,has_lyrics:true,keep:'x'.repeat(64000)},
     {...meta,restriction:[{catalogue:'account'}]},{...meta,duration:'180000'},
     {...meta,keep:'x'.repeat(64000)},'{"has_lyrics":false,"has_lyrics":true}', '{"gid":',
   ]) {
@@ -166,8 +167,8 @@ for (const platform of ['iOS','macOS']) for (const [label,name,artist,localName,
   assert.equal((await fallback(store,()=>{throw Error('unexpected warm lookup');},{surgeSystem:platform})).calls.length,0);
 });
 
-test('Mac remembers a valid native availability=true identity for a later 404 without modifying its metadata',async()=>{
-  const {result,store}=runEntry({...meta,has_lyrics:true},{client:'Surge',surgeSystem:'macOS'});
+for(const surgeSystem of ['iOS','macOS']) test(surgeSystem+' remembers a valid native availability=true identity for a later 404 without modifying its metadata',async()=>{
+  const {result,store}=runEntry({...meta,has_lyrics:true},{client:'Surge',surgeSystem});
   assert.deepEqual(Object.keys(result),[]);
   const entries=JSON.parse(store.get(key)).entries;
   assert.equal(entries.find(e=>e.key==='availability:'+id).value,true);
@@ -176,9 +177,9 @@ test('Mac remembers a valid native availability=true identity for a later 404 wi
     const url=new URL(target);
     if(url.hostname==='open.spotify.com') return {body:embed(title,[localCredit])};
     return {body:JSON.stringify(sourceRecord(title,originalCredit))};
-  },{surgeSystem:'macOS'});
+  },{surgeSystem});
   assert.equal(output.result.status,200);
-  assert.deepEqual(JSON.parse(output.bytes).lyrics.previewLines,[]);
+  if(surgeSystem==='macOS') assert.deepEqual(JSON.parse(output.bytes).lyrics.previewLines,[]);
   assert.ok(output.calls.every(x=>!x.url.includes('spclient.')));
 });
 
@@ -226,12 +227,12 @@ test('an exact recording in the source needs one request even with an en-GB syst
   assert.equal(new URL(output.calls[0].url).pathname,'/api/get');
 });
 
-for(const provider of ['qq','netease']) for(const platform of ['iOS','macOS']) test(platform+' '+provider+' retries the same recorded track with Chinese names after an English miss',async()=>{
+for(const provider of ['qq','netease']) for(const platform of ['iOS','macOS']) test(platform+' '+provider+' uses verified Simplified Chinese on the first search for an English title and artist',async()=>{
   const {store}=runEntry({...meta,name:'Night Ferry',artist:[{name:'River Song'}],external_ids:{}},{client:'Surge',surgeSystem:platform});
   const phases=[];
   const output=await fallback(store,(target,options)=>{
     const url=new URL(target);
-    if(url.hostname==='open.spotify.com') {phases.push('locale');return {body:embed('夜渡',['江声'])};}
+    if(url.hostname==='open.spotify.com') {phases.push('locale');return {body:embed('夜渡',['江聲'])};}
     if(url.pathname.includes('cloudsearch') || url.pathname.includes('/soso/')) {
       const query=provider==='qq'?url.searchParams.get('w'):new URLSearchParams(options.body).get('s');
       const localized=query==='夜渡 江声';phases.push(localized?'Chinese search':'original search');
@@ -246,8 +247,144 @@ for(const provider of ['qq','netease']) for(const platform of ['iOS','macOS']) t
   },{surgeSystem:platform,format:'protobuf',env:{...noTranslation,FALLBACK_PROVIDER:provider}});
   assert.equal(output.result.status,200);
   assert.deepEqual(parseDocument(output.bytes,'application/x-protobuf').words,['一盏灯','两扇窗']);
-  assert.deepEqual(phases,['original search','locale','Chinese search','lyrics']);
+  assert.deepEqual(phases,['locale','Chinese search','lyrics']);
+  assert.equal(output.calls[0].options.headers['Accept-Language'],'zh-CN');
+  assert.ok(output.calls.every(c=>!Object.keys(c.options.headers).some(k=>/cookie|authorization|client-token/i.test(k))));
+  const saved=JSON.parse(store.get(key)).entries.find(e=>e.key==='meta:'+id).value;
+  assert.equal(saved.title,'Night Ferry');
+  assert.deepEqual(saved.artists,['River Song']);
   assert.equal(output.maxActive,1);
+});
+
+// Simulate the native requests with public-style catalog fields only. All
+// timed text is synthetic; no source, Spotify client or account is required.
+const qqList=list=>({body:JSON.stringify({code:0,data:{song:{list}}})});
+const qqSong=(songname,name,albumname=meta.album.name)=>({songmid:'Fixture',songname,singer:[{name}],albumname,interval:180});
+const qqLines={body:JSON.stringify({code:0,lyric:'[00:01.00]一盏灯\n[00:03.50]两扇窗'})};
+const qqOptions={env:{...noTranslation,FALLBACK_PROVIDER:'qq'}};
+for(const surgeSystem of ['iOS','macOS']) for(const [lang,name,artist,album,query,albumCN] of [
+  ['zh-TW','夢裡花','張韶涵','夢裡花','梦里花 张韶涵','梦里花'],
+  ['zh-Hant-HK','從開始到現在','張信哲','心願','从开始到现在 张信哲','心愿'],
+  ['en-GB','遇見','Stefanie Sun','The Moment','遇见 孙燕姿','The Moment'],
+  ['zh-TW','晴天','周杰倫','葉惠美','晴天 周杰伦','叶惠美'],
+  ['en-GB','線索','River Song (江聲)','餘韻','线索 江声','余韵'],
+]) test(surgeSystem+' '+lang+' searches QQ for '+query+' offline-normalized with the exact album',async()=>{
+  const {result,store}=runEntry({...meta,name,artist:[{name:artist}],album:{name:album},has_lyrics:true,external_ids:{}},{client:'Surge',surgeSystem});
+  assert.deepEqual(Object.keys(result),[]);
+  const [title,singer]=query.split(' '),song=qqSong(title,singer,albumCN);
+  const reply=target=>{
+    const url=new URL(target);
+    if(url.pathname.includes('/soso/')) return qqList([
+      {...song,songmid:'Compilation',albumname:'Compilation'}, {...song,songmid:'Live',songname:title+' (Live)'},
+      {...song,songmid:'Other',singer:[{name:'另一人'}]}, song,
+    ]);
+    return qqLines;
+  };
+  const options={...qqOptions,surgeSystem,systemLanguage:lang,format:'protobuf'};
+  const out=await fallback(store,reply,options);
+  assert.equal(out.result.status,200);
+  assert.equal(out.calls.length,2);
+  assert.equal(new URL(out.calls[0].url).searchParams.get('w'),query);
+  assert.equal(new URL(out.calls[1].url).searchParams.get('songmid'),'Fixture');
+  const saved=JSON.parse(store.get(key)).entries.find(e=>e.key==='meta:'+id).value;
+  assert.deepEqual([saved.title,saved.artists[0],saved.album],[name,artist,album]);
+  const warm=await fallback(store,reply,options);
+  assert.equal(warm.calls.length,0);
+  assert.equal(warm.result.status,200);
+});
+
+test('QQ keeps the original search available after a verified Chinese search misses',async()=>{
+  const {store}=runEntry({...meta,name:'Blue Sky',external_ids:{}},{client:'Surge'});
+  const terms=[];
+  const out=await fallback(store,target=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {body:embed('藍天',['北雲'])};
+    if(url.pathname.includes('/soso/')) {
+      const q=url.searchParams.get('w');terms.push(q);
+      return qqList(q==='Blue Sky Ada North'?[qqSong('Blue Sky',originalCredit)]:[]);
+    }
+    return qqLines;
+  },qqOptions);
+  assert.equal(out.result.status,200);
+  assert.deepEqual(terms,['蓝天 北云','Blue Sky Ada North']);
+});
+
+test('QQ uses the original identity when the public locale is invalid, too large, or down',async()=>{
+  for(const value of [embed('别名',['另一个人'],{duration:185000}),embed('别名',['另一个人'],{id:'0'.repeat(22)}),
+    embed('别名 (Live)',['另一个人']),'x'.repeat(49153),null]) {
+    const {store}=runEntry({...meta,name:'微風',external_ids:{}},{client:'Surge'});
+    const out=await fallback(store,target=>{
+      const url=new URL(target);
+      if(url.hostname==='open.spotify.com') return value?{body:value}:{status:503,body:''};
+      return url.pathname.includes('/soso/')?qqList([qqSong('微风',originalCredit)]):qqLines;
+    },qqOptions);
+    assert.equal(out.result.status,200);
+    assert.equal(new URL(out.calls[1].url).searchParams.get('w'),'微风 Ada North');
+    assert.ok(!JSON.parse(store.get(key)).entries.some(e=>e.key==='catalog:zh-CN:'+id));
+  }
+});
+
+test('QQ only searches once when both labels simplify to the same query',async()=>{
+  const {store}=runEntry({...meta,name:'夢裡花',artist:[{name:'張韶涵'}],external_ids:{}},{client:'Surge'});
+  const out=await fallback(store,target=>new URL(target).hostname==='open.spotify.com'?
+    {body:embed('梦里花',['张韶涵'])}:qqList([]),qqOptions);
+  assert.equal(out.result.status,undefined);
+  assert.equal(out.calls.filter(c=>new URL(c.url).searchParams.has('w')).length,1);
+});
+
+test('Auto keeps the simplified identity across a QQ failure, then NetEase can match it',async()=>{
+  const {store}=runEntry({...meta,name:'回聲',external_ids:{}},{client:'Surge'});
+  const out=await fallback(store,target=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {body:embed('回聲',['北雲'])};
+    if(url.hostname==='c.y.qq.com') return {status:500,body:''};
+    if(url.pathname.includes('cloudsearch')) return {body:JSON.stringify({code:200,result:{songs:[
+      {id:42,name:'回声',ar:[{name:'北云'}],al:{name:meta.album.name},dt:180000},
+    ]}})};
+    return {body:JSON.stringify({code:200,lrc:{lyric:JSON.parse(qqLines.body).lyric}})};
+  },{env:{...noTranslation,FALLBACK_PROVIDER:'auto'}});
+  assert.equal(out.result.status,200);
+  assert.deepEqual(out.calls.map(c=>new URL(c.url).hostname),['open.spotify.com','c.y.qq.com','music.163.com','music.163.com']);
+  assert.equal(new URL(out.calls[1].url).searchParams.get('w'),'回声 北云');
+  assert.equal(new URLSearchParams(out.calls[2].options.body).get('s'),'回声 北云');
+  assert.equal(out.maxActive,1);
+});
+
+test('A verified ISRC can supply a registered Chinese artist when Spotify only has English',async()=>{
+  const {store}=runEntry({...meta,name:'Sky'},{client:'Surge'});
+  const catalog={isrc,recordings:[{title:'Sky',length:180000,'artist-credit':[{name:originalCredit,artist:{
+    id:'00000000-0000-0000-0000-000000000003',name:originalCredit,aliases:[
+      {name:'无效',locale:'zh',ended:true},{name:'不采用',locale:'zh',type:'Search hint'},
+      {name:'北雲',locale:'zh-Hant',type:'Artist name'},
+    ]}}]}]};
+  const terms=[];
+  const out=await fallback(store,target=>{
+    const url=new URL(target);
+    if(url.hostname==='open.spotify.com') return {body:embed('Sky',[originalCredit])};
+    if(url.hostname==='musicbrainz.org') return {body:JSON.stringify(catalog)};
+    if(url.pathname.includes('/soso/')) {
+      const q=url.searchParams.get('w');terms.push(q);
+      return qqList(q==='Sky 北云'?[qqSong('Sky','北云')]:[]);
+    }
+    return qqLines;
+  },qqOptions);
+  assert.equal(out.result.status,200);
+  assert.deepEqual(terms,['Sky Ada North','Sky 北云']);
+});
+
+test('QQ verifies bilingual Japanese credits, rejects qualifiers, different surnames and incomplete duets',async()=>{
+  for(const [credit,ok,guest] of [['宇多田光 (宇多田ヒカル)',true],['宇多田光 (他人ヒカル)',false],['宇多田光 (宇多田ライブ)',false],['宇多田光 (Cover)',false],['宇多田光 (宇多田ヒカル)',false,true]]) {
+    const {store}=runEntry({...meta,name:'First Love',artist:[{name:'Hikaru Utada'}],external_ids:{}},{client:'Surge'});
+    const song=qqSong('First Love',credit);
+    if(guest) song.singer.push({name:'Another Artist'});
+    const out=await fallback(store,target=>{
+      const url=new URL(target);
+      if(url.hostname==='open.spotify.com') return {body:embed('First Love',['宇多田光'])};
+      return url.pathname.includes('/soso/')?qqList([song]):qqLines;
+    },qqOptions);
+    assert.equal(new URL(out.calls[1].url).searchParams.get('w'),'First Love 宇多田光');
+    assert.equal(out.result.status,ok?200:undefined);
+  }
 });
 
 // The public catalog lists a Japanese artist name and its Chinese and Latin
@@ -278,8 +415,8 @@ for(const platform of ['iOS','macOS']) test(platform+' matches NetEase Japanese 
     const out=await neteaseLookup([name],songs,platform);
     assert.equal(out.result.status,200,name);
     assert.deepEqual(parseDocument(out.bytes,'application/x-protobuf').words,['一盏灯','两扇窗']);
-    assert.deepEqual(out.calls.map(c=>new URL(c.url).pathname),['/api/cloudsearch/pc','/api/song/lyric']);
-    assert.equal(new URL(out.calls[1].url).searchParams.get('id'),String(firstLove.id));
+    assert.deepEqual(out.calls.map(c=>new URL(c.url).pathname),['/embed/track/'+id,'/api/cloudsearch/pc','/api/song/lyric']);
+    assert.equal(new URL(out.calls[2].url).searchParams.get('id'),String(firstLove.id));
   }
 });
 
@@ -287,7 +424,7 @@ test('NetEase aliases keep one artist per credit across reordered duets',async()
   const guest={id:42,name:'두리',alia:['River Lee']};
   const out=await neteaseLookup(['River Lee','宇多田光'],[{...firstLove,ar:[utada,guest]}]);
   assert.equal(out.result.status,200);
-  assert.equal(out.calls.length,2);
+  assert.deepEqual(out.calls.map(c=>new URL(c.url).pathname),['/embed/track/'+id,'/api/cloudsearch/pc','/api/song/lyric']);
 });
 
 test('NetEase rejects missing or ambiguous artist evidence and different recordings',async()=>{

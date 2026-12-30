@@ -109,7 +109,7 @@ function trackMetadataAdapter(limit, rememberAvailable='false') {
 const loonEntryAdapter = trackMetadataAdapter('direct ? 64000 : 32000');
 const surgeIOS = 'typeof $environment !== "undefined" && $environment?.system === "iOS"';
 const surgeEntryAdapter = trackMetadataAdapter(`(${surgeIOS}) ? (direct ? 64000 : 32000) : PLAYER_LIMIT`,
-  'typeof $environment !== "undefined" && $environment?.system === "macOS"')
+  'typeof $environment !== "undefined" && ($environment?.system === "macOS" || $environment?.system === "iOS")')
   .replace('if (ctx.response?.status === 200) {', `if (ctx.request.method && !["GET","POST","PUT"].includes(ctx.request.method)) return nativeDone({});
   if (ctx.response?.status === 200) {`);
 // The lyric hook does not need bootstrap/card/context entry rewriting. Keep
@@ -141,9 +141,9 @@ for(const name of ['LYRICS_SECTION','META_URL','EXTENDED_URL','SCROLL_URL'])lyri
 // external JavaScript, background initialization or additional persistent data.
 const providerNames = ['conversionEqual','comparisonHan','hanTables','hanPlane0','hanPlane2','hanPlane3','hanVariant','foldHan','metadataNormal','base62Hex','hexBase62','parseMetadata','catalogISRC','extendedIdentity',
   'artistLabels','artists','metadataArtist','latinArtistName','asianArtistName','bilingualArtistPair','bilingualArtistNames','sameArtists','sameCreditGroups','sourceArtistsMatch','sourceArtistCredits','artistKey','sourceArtistName',
-  'recordingTitle','sourceTitleMatches','matches','sourceCandidates','alternateVersion','sourceSearch','lyricBase64',
+  'recordingTitle','sourceTitleMatches','matches','sourceCandidates','alternateVersion','catalogVariant','chineseLabel','domesticArtist','domesticLookup','sourceSearch','lyricBase64',
   'kugouCandidates','kugouLyrics','kuwoCandidates','kuwoLyrics','ovhCandidate','ovhLyrics','entities','lrc',
-  'fallbackDoc','withSourceTranslation','simplifiedSourceLine','matchedCandidate','qqCandidates','neteaseArtistAliasesMatch','neteaseCandidates','sourceLyrics',
+  'fallbackDoc','withSourceTranslation','simplifiedSourceLine','matchedCandidate','qqArtistName','qqCandidates','neteaseArtistAliasesMatch','neteaseCandidates','sourceLyrics',
   'sourceHintKey','sourceOrder','linkedSpotifyRecording','compatibleTitleAlias','verifiedRecordingCredits','recordingCredits','backup','spotifyHeaders','cacheMetadata','metadata','publicMetadata','publicTrackIdentity','localizedSearchMetadata'];
 const extracted = extractFunctions(lyrics,providerNames);
 const providerDefinitions = extracted.definitions; lyrics = extracted.source;
