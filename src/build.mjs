@@ -143,7 +143,7 @@ const providerNames = ['conversionEqual','comparisonHan','hanTables','hanPlane0'
   'artistLabels','artists','metadataArtist','latinArtistName','asianArtistName','bilingualArtistPair','bilingualArtistNames','sameArtists','sameCreditGroups','sourceArtistsMatch','sourceArtistCredits','artistKey','sourceArtistName',
   'recordingTitle','sourceTitleMatches','matches','sourceCandidates','alternateVersion','catalogVariant','chineseLabel','domesticArtist','domesticLookup','sourceSearch','lyricBase64',
   'kugouCandidates','kugouLyrics','kuwoCandidates','kuwoLyrics','ovhCandidate','ovhLyrics','entities','lrc',
-  'fallbackDoc','withSourceTranslation','simplifiedSourceLine','matchedCandidate','qqArtistName','qqCandidates','neteaseArtistAliasesMatch','neteaseCandidates','sourceLyrics',
+  'fallbackDoc','withSourceTranslation','simplifiedSourceLine','matchedCandidate','qqArtistName','qqCandidates','neteaseArtistAliasesMatch','sameNeteaseRecording','neteaseCandidates','sourceLyrics',
   'sourceHintKey','sourceOrder','linkedSpotifyRecording','compatibleTitleAlias','verifiedRecordingCredits','recordingCredits','backup','spotifyHeaders','cacheMetadata','metadata','publicMetadata','publicTrackIdentity','localizedSearchMetadata'];
 const extracted = extractFunctions(lyrics,providerNames);
 const providerDefinitions = extracted.definitions; lyrics = extracted.source;
@@ -168,9 +168,14 @@ const loonLyricsAdapter = flowAdapter
   .replace('if (result.body !== undefined && ctx.response) {',
     'if (result.body !== undefined && ctx.response && ($response.body !== undefined || result.status === 200)) {');
 const surgeLyricsAdapter = flowAdapter
+  .replace('const allowed = [','const allowed = ["LOOKUP_LOG",')
   .replace('CLIENT === "Loon" ? {getText:', 'CLIENT === "Surge" ? {getText:')
   .replace('nativeDeadline = Date.now() + 12000;', `
   ctx.catalogLanguage = "zh-CN";
+  if (ctx.env.LOOKUP_LOG === "true") {
+    ctx.lookupLog = message => { try { console.log("[SpotifyLyrics] " + message); } catch {} };
+    ctx.lookupLog("歌词响应 HTTP " + ctx.response?.status);
+  }
   if (ctx.response && (ctx.response.status === 200 || ctx.response.status === 404) && ${surgeIOS}) {
     ctx.response.boundedBytes(64000);
   }

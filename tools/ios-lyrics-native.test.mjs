@@ -262,6 +262,73 @@ const qqList=list=>({body:JSON.stringify({code:0,data:{song:{list}}})});
 const qqSong=(songname,name,albumname=meta.album.name)=>({songmid:'Fixture',songname,singer:[{name}],albumname,interval:180});
 const qqLines={body:JSON.stringify({code:0,lyric:'[00:01.00]一盏灯\n[00:03.50]两扇窗'})};
 const qqOptions={env:{...noTranslation,FALLBACK_PROVIDER:'qq'}};
+// The Spotify ID for this recording belongs to a compilation. Using QQ's
+// album here would skip the cross-album path that failed on a cold start.
+const encounter={...meta,name:'遇見',duration:209760,album:{name:'上一首情歌 (國語精選)'},
+  artist:[{name:'Stefanie Sun'}],has_lyrics:true,external_ids:{}};
+const registered={songmid:'001xJbdb2MBaaz',songname:'遇见',singer:[{id:109,name:'孙燕姿'}],albumname:'The Moment',interval:210};
+const placeholder={...registered,songmid:'001vkrXV3BAGwV',singer:[{id:0,name:'孙燕姿'}],albumname:'香港电台2003年度十大金曲奖'};
+const autoLookup={...noTranslation,FALLBACK_PROVIDER:'auto',LOOKUP_LOG:true};
+for(const surgeSystem of ['iOS','macOS']) for(const origin of ['empty','en-GB','zh-TW']) test(surgeSystem+' QQ auto uses a valid singer ID from a different album with '+origin,async()=>{
+  const doc=origin==='zh-TW'?{...encounter,artist:[{name:'孫燕姿'}]}:encounter;
+  const store=origin==='empty'?new Map():runEntry(doc,{client:'Surge',surgeSystem}).store;
+  const output=await fallback(store,target=>{
+    const u=new URL(target);
+    if(u.hostname==='open.spotify.com')return {body:embed('遇見',['孙燕姿'],{duration:209760})};
+    if(u.pathname.includes('/soso/'))return qqList([placeholder,{...registered,songname:'遇见 (Live)'},registered]);
+    if(u.searchParams.get('songmid')===registered.songmid)return qqLines;
+    throw Error('unexpected source');
+  },{env:autoLookup,format:'protobuf',systemLanguage:origin==='zh-TW'?'zh-TW':'en-GB',surgeSystem});
+  assert.equal(output.result.status,200);
+  assert.equal(output.maxActive,1);
+  const search=output.calls.find(c=>c.url.includes('/soso/'));
+  assert.equal(new URL(search.url).searchParams.get('w'),'遇见 孙燕姿');
+  assert.ok(search.options.timeout>2 && search.options.timeout<=2.5);
+  assert.equal(new URL(output.calls.at(-1).url).searchParams.get('songmid'),registered.songmid);
+  assert.deepEqual(output.logs,['[SpotifyLyrics] 歌词响应 HTTP 404','[SpotifyLyrics] QQ 音乐 已匹配','[SpotifyLyrics] 已生成补充歌词']);
+  assert.deepEqual(parseDocument(output.bytes,'application/x-protobuf').words,['一盏灯','两扇窗']);
+});
+
+test('QQ rejects a lone placeholder, an invalid duet and two genuinely ambiguous recordings',async()=>{
+  for(const list of [[placeholder],[{...registered,singer:[...registered.singer,...placeholder.singer]}],
+    [registered,{...placeholder,singer:[{id:82,name:'孙燕姿'}]}],[registered,{...placeholder,singer:registered.singer}]]) {
+    const {store}=runEntry(encounter,{client:'Surge'});
+    const output=await fallback(store,target=>new URL(target).hostname==='open.spotify.com'?
+      {body:embed('遇見',['孙燕姿'],{duration:209760})}:qqList(list),qqOptions);
+    assert.equal(output.result.status,undefined);
+    assert.equal(output.calls.filter(c=>c.url.includes('/lyric/')).length,0);
+    assert.deepEqual(output.logs,[]);
+  }
+});
+
+test('NetEase accepts compilation copies only with independent recording evidence for every row',async()=>{
+  const record={name:'遇见',ar:[{id:9272,name:'孙燕姿'}],dt:209760,mv:34755363,h:{size:8392664}};
+  const songs=['白羽毛之恋 华语典藏情歌 Vol.2','The Moment','2 Her','My Story,Your Song'].map((name,i)=>({...record,id:123+i,al:{name}}));
+  for(const change of [null,{mv:0},{mv:800},{dt:209761},{h:null},{h:{size:9000000}},{ar:[{id:42,name:'孙燕姿'}]}]) {
+    const {store}=runEntry(encounter,{client:'Surge'});
+    const candidates=[...songs.slice(0,-1),{...songs.at(-1),...change}];
+    const output=await fallback(store,target=>{
+      const u=new URL(target);
+      if(u.hostname==='open.spotify.com')return {body:embed('遇見',['孙燕姿'],{duration:209760})};
+      if(u.pathname.includes('cloudsearch'))return {body:JSON.stringify({code:200,result:{songs:candidates}})};
+      return {body:JSON.stringify({code:200,lrc:{lyric:JSON.parse(qqLines.body).lyric}})};
+    },{env:{...noTranslation,FALLBACK_PROVIDER:'netease'}});
+    assert.equal(output.result.status,change?undefined:200);
+    assert.equal(output.calls.filter(c=>c.url.includes('/api/song/lyric')).length,change?0:1);
+  }
+});
+
+test('Surge lookup logging is opt-in and never prints exceptions, track data, URLs or credentials',async()=>{
+  for (const enabled of [true,false]) {
+    const {store}=runEntry(encounter,{client:'Surge'});
+    const output=await fallback(store,()=>{throw Error('timeout confidential');},
+      {env:{...qqOptions.env,LOOKUP_LOG:enabled}});
+    assert.equal(output.result.status,undefined);
+    assert.deepEqual(output.logs,enabled?['[SpotifyLyrics] 歌词响应 HTTP 404','[SpotifyLyrics] QQ 音乐 超时','[SpotifyLyrics] 未补词，保留原响应']:[]);
+    assert.doesNotMatch(JSON.stringify(output.logs),/confidential|Stefanie|遇見|https|0000000000000000000001|synthetic-never-forward/);
+  }
+});
+
 for(const surgeSystem of ['iOS','macOS']) for(const [lang,name,artist,album,query,albumCN] of [
   ['zh-TW','夢裡花','張韶涵','夢裡花','梦里花 张韶涵','梦里花'],
   ['zh-Hant-HK','從開始到現在','張信哲','心願','从开始到现在 张信哲','心愿'],

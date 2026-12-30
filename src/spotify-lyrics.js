@@ -25,7 +25,7 @@ const EXTENDED_URL = new RegExp("^https://(" + HOST + ")(?::443)?/extended-metad
 const SCROLL_URL = new RegExp("^https://(" + HOST + ")(?::443)?/scrollsita/v1/scroll/spotify(?::|%3[aA])track(?::|%3[aA])([0-9A-Za-z]{22})/?(?:\\?.*)?$");
 const LANGUAGES = ["zh-CN", "zh-TW", "en", "ja", "ko", "fr", "de", "es", "pt", "it", "ru", "ar", "hi", "id", "vi", "th", "tr", "nl", "pl", "sv", "uk", "he", "fa", "ms", "el"];
 const SOURCES = { lrclib: "LRCLIB", qq: "QQ 音乐", netease: "网易云音乐", kugou: "酷狗音乐", kuwo: "酷我音乐", lyricsovh: "lyrics.ovh" };
-const SOURCE_REVISION = 13;
+const SOURCE_REVISION = 14;
 const SOURCE_REQUEST_LIMIT = 12;
 const SOURCE_BYTE_LIMIT = 256 * 1024;
 const NEW_SOURCE_LIMIT = 96 * 1024;
@@ -1263,9 +1263,8 @@ function sourceCandidates(meta, records, metadataOf, options) {
   // Only a unique title+artist+duration candidate may relax album equality.
   if (exact.length) return exact;
   if (equivalent.length === 1) return equivalent;
-  // LRCLIB can repeat the identical timed/plain document across compilations.
-  // Only byte-identical lyric evidence plus identical duration resolves that
-  // ambiguity. Other providers still require a unique catalog candidate.
+  // A provider may supply additional recording evidence for duplicates on
+  // compilations. Every equivalent candidate must agree, not just the top two.
   return equivalent.length > 1 && options?.sameEvidence && equivalent.every(r => options.sameEvidence(equivalent[0], r)) ? [equivalent[0]] : [];
 }
 function alternateVersion(album) { return /(?:\b(?:live|concert|tour|remix|remaster(?:ed)?|acoustic|demo|karaoke|instrumental|cover)\b|现场|現場|演唱会|演唱會|伴奏|翻唱|混音|不插电|不插電|ライブ|ライヴ|リミックス|カバー|インストゥルメンタル|라이브|리믹스|커버|인스트루멘탈)/i.test(clean(album)); }
@@ -1503,7 +1502,10 @@ function qqArtistName(artist) {
   // Accept only a single name with a shared Han surname and a kana ending.
   // Keep mixed credits, version labels and other qualifiers intact.
   const name = clean(artist?.name);
-  if (!name || name.length > 256) throw new Error("qq-artist");
+  // QQ sometimes reuses the visible name on an unregistered, id=0 credit.
+  // Reject the entire row, including a duet with just one invalid performer.
+  // Older name-only responses are still subject to the full identity checks.
+  if (!name || name.length > 256 || artist.id != null && !/^[1-9]\d{0,15}$/.test(String(artist.id))) throw new Error("qq-artist");
   if (!/[（(]/.test(name) || alternateVersion(name)) return name;
   const pair = /^((\p{Script=Han}{2,12})\p{Script=Han}{1,8})\s*\(\2[\p{Script=Hiragana}\p{Script=Katakana}ー]{1,16}\)$/u.exec(name.normalize("NFKC"));
   return pair ? pair[1] : name;
@@ -1513,7 +1515,12 @@ function qqArtistName(artist) {
 async function qqCandidates(ctx,meta,state,headers) {
   const data = await json(ctx, "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?" + query({ w: sourceSearch(meta), format: "json", n: 10, p: 1, t: 0 }), state, {headers});
   if(data.code!==0||!Array.isArray(data.data?.song?.list))throw new Error("qq-format");
-  return sourceCandidates(meta,data.data.song.list,s=>({title:s.songname,artists:(s.singer||[]).map(qqArtistName),album:s.albumname,duration:s.interval})).slice(0,2).map(s=>s.songmid).filter(id=>/^[0-9A-Za-z]{1,32}$/.test(id));
+  const songs = sourceCandidates(meta,data.data.song.list,s=>{
+    if (!/^[0-9A-Za-z]{1,32}$/.test(str(s.songmid)) || !Array.isArray(s.singer) || !s.singer.length || s.singer.length>32)
+      throw new Error("qq-credit");
+    return {title:s.songname,artists:s.singer.map(qqArtistName),album:s.albumname,duration:s.interval};
+  },{sameEvidence:(a,b)=>a.songmid===b.songmid && a.interval===b.interval});
+  return songs.slice(0,2).map(s=>s.songmid);
 }
 function neteaseArtistAliasesMatch(meta, record) {
   const credits = record.ar;
@@ -1544,11 +1551,24 @@ function neteaseArtistAliasesMatch(meta, record) {
     (meta.display && sameCreditGroups(bilingualArtistNames(meta.display.artists,false),groups)) ||
     sameCreditGroups(meta.catalog?.groups,groups);
 }
+function sameNeteaseRecording(meta,a,b) {
+  // Reissues can have different song IDs. Never group them by title alone.
+  // Require the exact Spotify duration in milliseconds, a shared video ID,
+  // matching catalog size and the same complete set of registered artists.
+  if (!Number.isSafeInteger(a.dt) || a.dt!==b.dt || a.dt!==Math.round(meta.duration*1000) ||
+      !Number.isSafeInteger(a.mv) || a.mv<=0 || a.mv!==b.mv ||
+      !Number.isSafeInteger(a.h?.size) || a.h.size<=0 || a.h.size!==b.h?.size ||
+      a.name!==b.name || alternateVersion(a.name) || a.ar.length!==meta.artists.length ||
+      a.ar.length!==b.ar.length || !a.ar.length || a.ar.length>32) return false;
+  const ids = new Set(a.ar.map(artist=>artist.id));
+  if (ids.size!==a.ar.length) return false;
+  return b.ar.every(artist=>Number.isSafeInteger(artist.id) && artist.id>0 && ids.delete(artist.id));
+}
 async function neteaseCandidates(ctx,meta,state,headers) {
   const data = await json(ctx,"https://music.163.com/api/cloudsearch/pc",state,{headers,body:query({s:sourceSearch(meta),type:1,limit:15,offset:0})});
   if(data.code!==200||!Array.isArray(data.result?.songs))throw new Error("netease-format");
   const songs = sourceCandidates(meta,data.result.songs,s=>({title:s.name,artists:s.ar.map(a=>a.name),album:s.al?.name,duration:s.dt/1000}),
-    {matchArtistAliases:neteaseArtistAliasesMatch});
+    {matchArtistAliases:neteaseArtistAliasesMatch,sameEvidence:(a,b)=>sameNeteaseRecording(meta,a,b)});
   // Two different artists may register the same alias, even on releases
   // with identical titles, albums and durations. Require one credited roster.
   const aliasMatch = songs.length > 1 && songs.find(s=>!sourceArtistsMatch(meta,s.ar.map(a=>a.name)));
@@ -1860,7 +1880,11 @@ async function backup(ctx, meta, state, timedOnly = false) {
       }
       // Reserve time for the remaining sources; a slow first source must not
       // consume the entire request deadline before the remaining sources run.
-      const budget = Math.min(2500, Math.max(i === 0 ? 1600 : 250, (lookupDeadline - Date.now()) / (eligible.length - i)));
+      const left = lookupDeadline - Date.now(), later = eligible.length - i - 1;
+      // A six-way split can leave QQ less than 1.2s after LRCLIB. Allow
+      // extra time for catalog search, always inside the original 7s window.
+      const wanted = provider === "qq" ? 2400 : provider === "netease" ? 1600 : 0;
+      const budget = Math.min(2500, Math.max(i === 0 ? 1600 : 250,left/(later+1),Math.min(wanted,left-500*later)));
       const limit = Math.max(1,Math.min(3,SOURCE_REQUEST_LIMIT - sourceBudget.requests - (eligible.length - i - 1)));
       const options = {...state,timedOnly,fastFallback:fast,sourceBudget,lookupDeadline,attemptBudget:{requests:0,limit},deadline:Math.min(lookupDeadline,Date.now() + budget)};
       if (needsLocale && provider === "lrclib") options.loadLocale = loadLocale;
@@ -1902,6 +1926,7 @@ async function backup(ctx, meta, state, timedOnly = false) {
           }
         }
       }
+      ctx.lookupLog?.(SOURCES[provider]+(doc ? " 已匹配" : " 没有可确认的同版本歌词"));
       state.attempts.push({ provider, result: doc ? "matched" : "no-match" });
       if (!doc && rememberMisses) {
         const expires = Date.now() + (state.localeUnavailable ? 15000 : 90000); missUntil = Math.min(missUntil,expires);
@@ -1925,6 +1950,9 @@ async function backup(ctx, meta, state, timedOnly = false) {
     } catch (e) {
       if (["network-busy","transport-pending","work-superseded"].includes(e.message)) { state.networkDeferred = true; return null; }
       const reason = /^(?:http-\d{3}|cooldown|deadline|source-budget|service-body-limit)$/.test(str(e.message)) ? e.message : "request-or-format";
+      ctx.lookupLog?.(SOURCES[provider]+" "+(reason==="deadline" || e.message==="native http timeout" ? "超时" :
+        reason==="cooldown" ? "冷却中" : reason==="source-budget" ? "已达请求上限" :
+        reason==="service-body-limit" ? "响应过大" : /^http-\d{3}$/.test(reason) ? reason : "请求或解析失败"));
       state.attempts.push({ provider, result: reason });
     }
     if (Date.now() + 250 >= lookupDeadline || sourceBudget.requests >= SOURCE_REQUEST_LIMIT || sourceBudget.bytes >= SOURCE_BYTE_LIMIT) break;
@@ -2450,6 +2478,8 @@ export default async function(ctx) {
     const upgrade = !missing && doc?.unsynced === true && ctx.env?.REPLACE_UNSYNCED !== false && ctx.env?.REPLACE_UNSYNCED !== "false";
     if ((missing || upgrade && config.provider !== "lyricsovh") && config.provider !== "off") {
       let backupResult = cachedBackup(state,lyric[2],ctx.env?.FALLBACK_MODE === "fast",upgrade);
+      if (backupResult !== undefined) ctx.lookupLog?.(backupResult ? "命中歌词缓存" : "命中短期未匹配缓存");
+      else if (ctx.env?.NETWORK_MODE === "cache-only") ctx.lookupLog?.("仅缓存模式，未联网搜索");
       if (backupResult === undefined && ctx.env?.NETWORK_MODE !== "cache-only") {
         try {
           state.network.enter();
@@ -2458,7 +2488,8 @@ export default async function(ctx) {
             meta = null; try { meta = await metadata(ctx, lyric[1], lyric[2], state); } catch { }
           }
           if (meta) backupResult = await backup(ctx,meta,state,upgrade);
-        } catch { }
+          else ctx.lookupLog?.("缺少可核实的曲目信息");
+        } catch { ctx.lookupLog?.("本次补词未完成"); }
       }
       const originalColors = existingPalette(bytes, doc);
       const colors = backupResult ? originalColors || await fallbackPalette(ctx,lyric[2],state) : null;
@@ -2466,6 +2497,7 @@ export default async function(ctx) {
       if (generated) doc = { format: fallbackFormat(ctx, doc), language: doc?.language || generated.lyrics.language, words: generated.lyrics.lines.map(l => l.words), hasAlternatives: false };
     }
     if (missing && !generated) {
+      ctx.lookupLog?.("未补词，保留原响应");
       status(ctx, "备用歌词未取得，保留原响应。" + sourceReport(state));
       // A busy source/temporary failure is not a durable no-lyrics result.
       // Preserve status, MIME type and body, but do not let upstream validators
@@ -2500,6 +2532,7 @@ export default async function(ctx) {
     const offset = generated ? fallbackOffset(ctx.env) : 0;
     const body = generated ? offset ? encodeOffset(generated,doc.format,offset) : encodeDocument(generated,doc.format) : doc.writeNative(config.language, result.translations);
     const origin = generated ? "备用来源：" + generated.lyrics.providerDisplayName : "Spotify 原词";
+    if (generated) ctx.lookupLog?.("已生成补充歌词");
     status(ctx, origin + (config.translate ? result.changed > 0 ? "；已用插件的 " + result.changed + " 句译文（" + config.language + "）替换官方译文。" : "；插件暂未取得可用译文，保留原词。" : "；插件翻译已关闭。"));
     return { ...(generated ? { status: 200 } : {}), headers: responseHeaders(ctx, doc.format), body };
   } catch { status(ctx, "响应结构不支持或处理失败，已保留原响应。"); return unchanged(); }

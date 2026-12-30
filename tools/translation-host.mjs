@@ -9,7 +9,7 @@ export const surgeArgument=config=>new URLSearchParams(config).toString();
 // from the complete staged build; replies never use the real network.
 export async function nativeTranslation(client,{stage,body,format='json',sourceReply,store=new Map(),track='0000000000000000000001',status=200,headerOnly=false,env={},surgeSystem='iOS',systemLanguage}){
   const type=format==='json'?'application/json':'application/x-protobuf';
-  const calls=[],timers=[];let active=0,maxActive=0,done=0,result;
+  const calls=[],timers=[],logs=[];let active=0,maxActive=0,done=0,result;
   const config={FALLBACK_PROVIDER:'off',TARGET_LANGUAGE:'zh-CN',TRANSLATION_ENABLED:true,...env};
   const url='https://spclient.wg.spotify.com/color-lyrics/v2/track/'+track;
   async function request(value,options) {
@@ -29,6 +29,7 @@ export async function nativeTranslation(client,{stage,body,format='json',sourceR
     const bytes=new Uint8Array(body);
     const context={$request:{url,method:'GET',headers:{Accept:type,Authorization:'synthetic-never-forward',...(systemLanguage?{'Accept-Language':systemLanguage}:{})}},
       $response:qx?{statusCode:status,headers:{'Content-Type':type},bodyBytes:bytes.buffer}:{status,headers:{'Content-Type':type},body:bytes},
+      console:{log:msg=>logs.push(msg)},
       setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},
       $done:value=>{done++;result=value;finish();}};
     if (headerOnly || client==='Surge' && !bytes.byteLength) delete context.$response.body;
@@ -51,5 +52,5 @@ export async function nativeTranslation(client,{stage,body,format='json',sourceR
     await new Promise(setImmediate);
   }
   const output=client==='QuantumultX'?result?.bodyBytes:result?.body;
-  return {bytes:output===undefined?Buffer.from(body):Buffer.from(output),result,calls,store,maxActive,active,done,timers};
+  return {bytes:output===undefined?Buffer.from(body):Buffer.from(output),result,calls,store,maxActive,active,done,timers,logs};
 }
