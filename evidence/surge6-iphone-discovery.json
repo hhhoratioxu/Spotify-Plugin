@@ -1,0 +1,217 @@
+{
+  "date": "2026-12-31",
+  "version": "2026.12.31",
+  "runtimeCommit": "293592dd07495f600dddfe54dcab8972166cb8b9",
+  "scope": "macOS Surge 6.13.1 script evaluator with synthetic native entry responses and an explicitly invoked synthetic lyric 404. Real anonymous public metadata and catalog searches. Mock lyric endpoints returned original test text and timestamps. No Spotify client playback, UI, account access or installed profile changes.",
+  "verification": {
+    "realIphone": false,
+    "spotifyUi": false,
+    "liveLyricBody": false,
+    "vpnFootprintUnder40000000Bytes": "unverified",
+    "clientRequestedLyricsAutomatically": "unverified"
+  },
+  "track": {
+    "id": "3xq7azfdQ3ESaxBDnioxmS",
+    "title": "傻笑",
+    "album": "十二新作",
+    "durationMs": 289960,
+    "artistUris": [
+      "spotify:artist:2elBjNSdBE2Y3f0j1mjrql",
+      "spotify:artist:3IXhSUXNXO7Z6GnYufgpKR"
+    ],
+    "artists": {
+      "en-GB": [
+        "Jay Chou",
+        "Cindy Yen"
+      ],
+      "zh-CN": [
+        "周杰倫",
+        "袁詠琳"
+      ],
+      "zh-TW": [
+        "周杰倫",
+        "袁詠琳"
+      ]
+    },
+    "domesticSearch": "傻笑 周杰伦 袁咏琳",
+    "qqSongmid": "003t0fFq4JbjaR",
+    "neteaseId": 25653003
+  },
+  "priorEntryReplay": {
+    "version": "2026.12.30.1",
+    "input": "iOS en-GB 48 KB TRACK_V4 batch and empty protobuf lyrics slot",
+    "metadataOutputBytes": 0,
+    "cardOutputBytes": 0,
+    "cachedIdentity": false
+  },
+  "candidateReplays": [
+    {
+      "branch": "iOS",
+      "language": "en-GB",
+      "metadata": "batch",
+      "condition": "public locale disabled; no request needed",
+      "metadataOutputBytes": 48173,
+      "cardOutputBytes": 129,
+      "catalogCalls": [
+        "QQ"
+      ],
+      "selectedCatalogId": "003t0fFq4JbjaR",
+      "syntheticLyricsStatus": 200,
+      "elapsedMs": 1455
+    },
+    {
+      "branch": "iOS",
+      "language": "zh-TW",
+      "metadata": "batch",
+      "condition": "simulated QQ HTTP 503",
+      "metadataOutputBytes": 48174,
+      "cardOutputBytes": 129,
+      "catalogCalls": [
+        "QQ",
+        "NetEase"
+      ],
+      "selectedCatalogId": "25653003",
+      "syntheticLyricsStatus": 200,
+      "elapsedMs": 383
+    },
+    {
+      "branch": "iOS",
+      "language": "en-GB",
+      "metadata": "cold",
+      "condition": "first public metadata request timed out synthetically",
+      "metadataOutputBytes": null,
+      "cardOutputBytes": 129,
+      "catalogCalls": [
+        "embed",
+        "embed",
+        "QQ"
+      ],
+      "selectedCatalogId": "003t0fFq4JbjaR",
+      "syntheticLyricsStatus": 200,
+      "elapsedMs": 1828
+    },
+    {
+      "branch": "macOS",
+      "language": "en-GB",
+      "metadata": "batch",
+      "condition": "simulated QQ HTTP 503",
+      "metadataOutputBytes": 48173,
+      "cardOutputBytes": 129,
+      "catalogCalls": [
+        "QQ",
+        "NetEase"
+      ],
+      "selectedCatalogId": "25653003",
+      "syntheticLyricsStatus": 200,
+      "elapsedMs": 230
+    },
+    {
+      "branch": "macOS",
+      "language": "zh-TW",
+      "metadata": "direct",
+      "condition": "normal catalog",
+      "metadataOutputBytes": 75,
+      "cardOutputBytes": 129,
+      "catalogCalls": [
+        "QQ"
+      ],
+      "selectedCatalogId": "003t0fFq4JbjaR",
+      "syntheticLyricsStatus": 200,
+      "elapsedMs": 1262
+    }
+  ],
+  "ruleValidation": "surge-cli --check of temporary profiles expanded for iOS/macOS and two parameter sets. Tested local and remote script-path formats. Does not install the module or verify a live tunnel.",
+  "ruleChecks": [
+    {
+      "branch": "IOS",
+      "log": false,
+      "local": false,
+      "exitCode": 0,
+      "rules": 5
+    },
+    {
+      "branch": "IOS",
+      "log": false,
+      "local": true,
+      "exitCode": 0,
+      "rules": 5
+    },
+    {
+      "branch": "MACOS",
+      "log": false,
+      "local": false,
+      "exitCode": 0,
+      "rules": 3
+    },
+    {
+      "branch": "MACOS",
+      "log": false,
+      "local": true,
+      "exitCode": 0,
+      "rules": 3
+    },
+    {
+      "branch": "IOS",
+      "log": true,
+      "local": false,
+      "exitCode": 0,
+      "rules": 5
+    },
+    {
+      "branch": "IOS",
+      "log": true,
+      "local": true,
+      "exitCode": 0,
+      "rules": 5
+    },
+    {
+      "branch": "MACOS",
+      "log": true,
+      "local": false,
+      "exitCode": 0,
+      "rules": 3
+    },
+    {
+      "branch": "MACOS",
+      "log": true,
+      "local": true,
+      "exitCode": 0,
+      "rules": 3
+    }
+  ],
+  "remoteFormatModuleSha256": "c93b3daa8c7048e8cb218325efcc3cd2ba909cd32a18f2f34f9fc538954197a6",
+  "scriptSha256": {
+    "SpotifyLyrics.Entry.js": "b312beed6af2885ffb5264f5eaf79c3fa329a6adadb54266f1e8641d924f16b3",
+    "SpotifyLyrics.Request.js": "76f1909a9919fa49b823543299c1e24e85f063f12ad48af316e6f412fb3fda1e",
+    "SpotifyLyrics.js": "03fdbd9ad08d39993d8bd9a960eaa644a9901457d84bec7735aa8a1d314fb0c2"
+  },
+  "reproduction": [
+    "node tools/build.mjs",
+    "node --test tools/surge-discovery.test.mjs",
+    "node tools/surge-entry-memory.mjs"
+  ],
+  "reproductionScope": "The portable tests use offline fixtures. macOS is required for the independent JavaScriptCore footprint harness. Live catalog IDs and availability may change.",
+  "desktopParserTest": {
+    "version": "1.3.14.3042",
+    "snapshotSHA256": "88ca094cb5488276ec2f58b25e48954998abc78aa8d4a3c60873a67e6dd723da",
+    "scope": "Hash-pinned local Spotify modules with mock React, query cache and transport. The packaged hook requests both stages. Its input is decoded JSON. No UI or real network.",
+    "testFile": "tools/surge-discovery.test.mjs",
+    "cases": [
+      {
+        "language": "en-GB",
+        "source": "qq"
+      },
+      {
+        "language": "zh-TW",
+        "source": "netease"
+      }
+    ],
+    "parsedSyntheticLineStartsMs": [
+      1000,
+      4000
+    ],
+    "verifiedQueriesPerCase": 2,
+    "availabilityStaleTimeMs": 600000,
+    "availabilityGcTimeMs": 1800000
+  }
+}

@@ -16,6 +16,14 @@ GitHub 仓库更名为 [Spotify-Plugin](https://github.com/hhhoratioxu/Spotify-P
 
 ## 曲库实际使用的名字
 
+### 2026-12-31 · 合唱署名
+
+[《傻笑》](https://open.spotify.com/track/3xq7azfdQ3ESaxBDnioxmS)时长 289,960 毫秒。Spotify 的公开资料在英区英文下署名 Jay Chou 和 Cindy Yen，简中与繁中下署名周杰倫和袁詠琳。三组资料中两位艺人的 Spotify URI 分别对应[周杰伦](https://open.spotify.com/artist/2elBjNSdBE2Y3f0j1mjrql)和[袁咏琳](https://open.spotify.com/artist/3IXhSUXNXO7Z6GnYufgpKR)。插件只使用核实过的完整艺名。单独的 Cindy 不能当作 Cindy Yen。
+
+在 QQ 音乐和网易云音乐中，搜索「傻笑 周杰伦 袁咏琳」分别命中 [003t0fFq4JbjaR](https://y.qq.com/n/ryqq/songDetail/003t0fFq4JbjaR) 和 [25653003](https://music.163.com/song?id=25653003)。歌名、两位歌手、专辑与时长共同参与判断。该曲目的编号只用于验证。运行脚本对所有曲目使用同一套署名、版本和时长检查，未知艺名优先查询同一 Spotify 曲目的公开资料。核实失败时不猜测别名。[验证记录](../evidence/surge6-iphone-discovery.json)
+
+### 2026-12-08 · 多语种艺名
+
 2026 年 12 月 8 日，以《First Love》核对了三个公开曲库。你可以继续使用英文系统和中文译文，插件会用曲库登记的名字识别艺人。
 
 | 来源 | 实际查询结果 |

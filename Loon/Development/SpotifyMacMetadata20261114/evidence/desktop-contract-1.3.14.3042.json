@@ -1,0 +1,46 @@
+{
+  "recordedAt": "2026-12-31T01:09:43.703Z",
+  "scope": "Unmodified packaged modules executed with mocked React/query/transport and independent source fixtures; not the native application",
+  "installedSnapshotAvailable": true,
+  "wireRepresentationEstablished": false,
+  "nativeUIValidated": false,
+  "liveSourceRequests": 0,
+  "snapshotSHA256": "88ca094cb5488276ec2f58b25e48954998abc78aa8d4a3c60873a67e6dd723da",
+  "modules": {
+    "3279": {
+      "characters": 44,
+      "sha256": "4a2539c5df1727f0acc65ce811008a5fc1fa0a343a368d40b10820b693ef1309"
+    },
+    "33287": {
+      "characters": 1725,
+      "sha256": "ce150bd546835737a1a8c02d110aca620d8c3caaa05d46ef32817110f7b1338e"
+    },
+    "52968": {
+      "characters": 596,
+      "sha256": "b841f003a0887c6e1ac527e835fbf54201f56d2bb885da7740e73c7687ec748f"
+    },
+    "59429": {
+      "characters": 1437,
+      "sha256": "eca38e2dd8f2c027195210f6654c1405cebc991d67a4116ea98d5de4169a8dd1"
+    },
+    "71139": {
+      "characters": 401,
+      "sha256": "21ea3735a4a25cd64185ccb83b914c017eb04b398a21f0e32ebe782153ecb8d6"
+    }
+  },
+  "facts": {
+    "decodedFalseMakesNoLyricsRequest": true,
+    "metadataHelperSpecifiesNoFormatQuery": true,
+    "availabilityStaleTimeMs": 600000,
+    "availabilityGcTimeMs": 1800000,
+    "existingFallbackHasNoPreviewLines": true,
+    "packagedParserRejectsExistingFallback": true,
+    "candidatePassesPackagedParser": true,
+    "candidateKeepsSourceRequestCount": true,
+    "startTimes": [
+      1000,
+      3250
+    ],
+    "previewLines": []
+  }
+}

@@ -7,11 +7,11 @@ export const surgeArgument=config=>new URLSearchParams(config).toString();
 
 // A native API fixture, not a running proxy or Spotify client. Code is read
 // from the complete staged build; replies never use the real network.
-export async function nativeTranslation(client,{stage,body,format='json',sourceReply,store=new Map(),track='0000000000000000000001',status=200,headerOnly=false,env={},surgeSystem='iOS',systemLanguage,requestHeaders={}}){
+export async function nativeTranslation(client,{stage,body,format='json',sourceReply,store=new Map(),track='0000000000000000000001',status=200,headerOnly=false,env={},surgeSystem='iOS',systemLanguage,requestHeaders={},requestUrl}){
   const type=format==='json'?'application/json':'application/x-protobuf';
   const calls=[],timers=[],logs=[];let active=0,maxActive=0,done=0,result;
   const config={FALLBACK_PROVIDER:'off',TARGET_LANGUAGE:'zh-CN',TRANSLATION_ENABLED:true,...env};
-  const url='https://spclient.wg.spotify.com/color-lyrics/v2/track/'+track;
+  const url=requestUrl||'https://spclient.wg.spotify.com/color-lyrics/v2/track/'+track;
   async function request(value,options) {
     calls.push({url:value,options});active++;maxActive=Math.max(active,maxActive);
     try {return await sourceReply(value,options);} finally {active--;}

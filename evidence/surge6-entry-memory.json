@@ -1,0 +1,231 @@
+{
+  "recordedAt": "2026-12-31T01:02:35.785Z",
+  "platform": "macOS JavaScriptCore arm64",
+  "scope": "Synthetic iOS entry payloads. Contexts are evaluated sequentially and retained or released as noted. No proxy host, network or real iPhone memory measurement.",
+  "sha256": "b312beed6af2885ffb5264f5eaf79c3fa329a6adadb54266f1e8641d924f16b3",
+  "runnerSHA256": "e62f3bd8bf926b548c2d2b7b51a77de3488b161fb5771011373fe3103a82d47c",
+  "synchronous": true,
+  "transportCalls": 0,
+  "rows": [
+    {
+      "name": "one-track",
+      "bytes": 32000,
+      "concurrency": 1,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 5947872,
+      "peakResidentBytes": 9289728,
+      "elapsedMs": 5.659
+    },
+    {
+      "name": "one-track",
+      "bytes": 32000,
+      "concurrency": 4,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 12124664,
+      "peakResidentBytes": 15843328,
+      "elapsedMs": 15.578
+    },
+    {
+      "name": "one-track",
+      "bytes": 32000,
+      "concurrency": 8,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 20169184,
+      "peakResidentBytes": 24477696,
+      "elapsedMs": 31.328
+    },
+    {
+      "name": "one-track",
+      "bytes": 32000,
+      "concurrency": 8,
+      "repeats": 5,
+      "releaseCompleted": true,
+      "changed": true,
+      "peakFootprintBytes": 6816224,
+      "peakResidentBytes": 10387456,
+      "elapsedMs": 127.037
+    },
+    {
+      "name": "one-track-with-opaque-data",
+      "bytes": 98304,
+      "concurrency": 1,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 6210016,
+      "peakResidentBytes": 9682944,
+      "elapsedMs": 5.351
+    },
+    {
+      "name": "one-track-with-opaque-data",
+      "bytes": 98304,
+      "concurrency": 4,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 12648952,
+      "peakResidentBytes": 16367616,
+      "elapsedMs": 15.442
+    },
+    {
+      "name": "one-track-with-opaque-data",
+      "bytes": 98304,
+      "concurrency": 8,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 21217784,
+      "peakResidentBytes": 25526272,
+      "elapsedMs": 30.083
+    },
+    {
+      "name": "one-track-with-opaque-data",
+      "bytes": 98304,
+      "concurrency": 8,
+      "repeats": 5,
+      "releaseCompleted": true,
+      "changed": true,
+      "peakFootprintBytes": 6930912,
+      "peakResidentBytes": 10502144,
+      "elapsedMs": 125.923
+    },
+    {
+      "name": "one-hundred-tracks",
+      "bytes": 98304,
+      "concurrency": 1,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 8274424,
+      "peakResidentBytes": 11796480,
+      "elapsedMs": 15.31
+    },
+    {
+      "name": "one-hundred-tracks",
+      "bytes": 98304,
+      "concurrency": 4,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 15679992,
+      "peakResidentBytes": 20856832,
+      "elapsedMs": 54.224
+    },
+    {
+      "name": "one-hundred-tracks",
+      "bytes": 98304,
+      "concurrency": 8,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 25903608,
+      "peakResidentBytes": 33226752,
+      "elapsedMs": 106.336
+    },
+    {
+      "name": "one-hundred-tracks",
+      "bytes": 98304,
+      "concurrency": 8,
+      "repeats": 5,
+      "releaseCompleted": true,
+      "changed": true,
+      "peakFootprintBytes": 8602080,
+      "peakResidentBytes": 12320768,
+      "elapsedMs": 509.321
+    },
+    {
+      "name": "card-with-opaque-data",
+      "bytes": 64000,
+      "concurrency": 1,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 5931488,
+      "peakResidentBytes": 9371648,
+      "elapsedMs": 5.107
+    },
+    {
+      "name": "card-with-opaque-data",
+      "bytes": 64000,
+      "concurrency": 4,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 11600352,
+      "peakResidentBytes": 15204352,
+      "elapsedMs": 12.201
+    },
+    {
+      "name": "card-with-opaque-data",
+      "bytes": 64000,
+      "concurrency": 8,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": true,
+      "peakFootprintBytes": 19120608,
+      "peakResidentBytes": 23232512,
+      "elapsedMs": 23.331
+    },
+    {
+      "name": "card-with-opaque-data",
+      "bytes": 64000,
+      "concurrency": 8,
+      "repeats": 5,
+      "releaseCompleted": true,
+      "changed": true,
+      "peakFootprintBytes": 6521336,
+      "peakResidentBytes": 10158080,
+      "elapsedMs": 100.979
+    },
+    {
+      "name": "oversize-bypass",
+      "bytes": 98305,
+      "concurrency": 1,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": false,
+      "peakFootprintBytes": 5439968,
+      "peakResidentBytes": 8863744,
+      "elapsedMs": 4.004
+    },
+    {
+      "name": "oversize-bypass",
+      "bytes": 98305,
+      "concurrency": 4,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": false,
+      "peakFootprintBytes": 9699808,
+      "peakResidentBytes": 13172736,
+      "elapsedMs": 8.96
+    },
+    {
+      "name": "oversize-bypass",
+      "bytes": 98305,
+      "concurrency": 8,
+      "repeats": 1,
+      "releaseCompleted": false,
+      "changed": false,
+      "peakFootprintBytes": 15008248,
+      "peakResidentBytes": 18857984,
+      "elapsedMs": 15.435
+    },
+    {
+      "name": "oversize-bypass",
+      "bytes": 98305,
+      "concurrency": 8,
+      "repeats": 5,
+      "releaseCompleted": true,
+      "changed": false,
+      "peakFootprintBytes": 6439392,
+      "peakResidentBytes": 9912320,
+      "elapsedMs": 60.388
+    }
+  ]
+}

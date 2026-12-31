@@ -7,6 +7,7 @@ import {base62Hex,fields,numberField as n,stringField as s,dataField as d,join a
   extendedTracks,parseDocument} from '../src/spotify-lyrics.js';
 import {surgeArgument,nativeTranslation} from './translation-host.mjs';
 import {createSurgeModule,surgeDefaults} from './surge-module.mjs';
+import {packagedModules,desktopHarness} from '../Loon/Development/SpotifyMacMetadata20261114/desktop-modules.mjs';
 
 const stage=fileURLToPath(new URL('../build/current-runtime/',import.meta.url));
 const script=name=>new vm.Script(readFileSync(stage+'runtime/Surge/script/SpotifyLyrics.'+name+'.js','utf8'));
@@ -419,5 +420,42 @@ for (const [mode,cap] of [['standard',64000],['compact',32000]]) {
     verify(warm);assert.equal(warm.calls.length,0);
     assert.ok(store.get(key).length<=cap);
     assert.ok(JSON.parse(store.get(key)).entries.some(e=>e.key==='meta:'+'1'.padStart(22,'0')));
+  });
+}
+
+// Reviewed, hash-pinned modules from an installed desktop client, with UI and
+// transport mocked. They decide whether to issue the second request and parse
+// its reply. No third-party module source or lyric body goes into this repository.
+const desktop=packagedModules({optional:true});
+const desktopOnly={skip:!desktop && 'No reviewed local Spotify desktop build'};
+for (const [locale,artists,failQQ] of [['en-GB',original,false],['zh-TW',local,true]]) {
+  test('installed Mac lyric hook requests and parses the Surge '+locale+' duet fallback',desktopOnly,async()=>{
+    const provider=catalog({failQQ}),store=new Map(),system='macOS';
+    const h=desktopHarness(desktop,{uri,
+      metadataBody:r=>{
+        assert.equal(r.host+r.path,'https://spclient.wg.spotify.com/'+single);
+        const input={...metadata,artist:artists.map(name=>({name})),has_lyrics:false};
+        const output=invoke(single,JSON.stringify(input),{system,store,type:json});
+        const body=JSON.parse(Buffer.from(output.body));
+        assert.deepEqual(body,{...input,has_lyrics:true});
+        return body;
+      },
+      lyricBody:async r=>{
+        assert.equal(r.query.format,'json');
+        const requestUrl=r.host+r.path+'?'+new URLSearchParams(r.query);
+        const out=await lookup(store,provider.sourceReply,{system,locale,format:'json',requestUrl});
+        assert.equal(out.done,1);assert.equal(out.result.status,200);
+        const body=JSON.parse(out.bytes);
+        assert.deepEqual(body.lyrics.previewLines,[]);
+        return body;
+      }});
+    const result=await h.settle();
+    assert.deepEqual(h.errors(),[]);
+    assert.equal(h.requests.length,2);
+    assert.equal(result.error,false);
+    assert.equal(result.data.hasLyrics,true);
+    assert.deepEqual(Array.from(result.data.lyrics,row=>row.start),[1000,4000]);
+    assert.deepEqual(provider.attempts,failQQ?[['qq',terms],['netease',terms],'25653003']:[['qq',terms],qqOriginal.songmid]);
+    assert.deepEqual(identity(store).artists,artists);
   });
 }

@@ -94,7 +94,7 @@ test('Surge iPhone and Mac select one bounded binary response per Spotify route'
         assert.equal(match['requires-body'],'true','a Surge 404 can only be replaced with body access');
         assert.equal(match['binary-body-mode'],'true');
         assert.equal(match.engine,'webview');
-        const size=platform==='MACOS'?(kind==='lyrics'?262144:131072):(['lyrics','track','scroll'].includes(kind)?64000:32000);
+        const size=platform==='MACOS'?(kind==='lyrics'?262144:131072):kind==='batch'?98304:(['lyrics','track','scroll'].includes(kind)?64000:32000);
         assert.equal(Number(match['max-size']),size);
       }
     }

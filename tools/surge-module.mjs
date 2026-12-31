@@ -7,12 +7,12 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const runtimeDir='Surge/script/';
 const localPath='script/SpotifyLyricsSurge6/';
 const names={request:'SpotifyLyrics.Request.js',lyrics:'SpotifyLyrics.js',entry:'SpotifyLyrics.Entry.js'};
-export const surgeVersion='2026.12.30.1';
+export const surgeVersion='2026.12.31';
 const settings={
   TRANSLATION_ENABLED:{value:'true',label:'歌词翻译',help:'翻译非中文歌词，保留中文原词。'},
   TARGET_LANGUAGE:{value:'zh-CN',label:'翻译语言',help:'zh-CN 简体中文、zh-TW 繁体中文、en 英文、ja 日文、ko 韩文。'},
   FALLBACK_PROVIDER:{value:'auto',label:'备用歌词源',help:'auto 自动查找，off 关闭补词。可指定 LRCLIB（lrclib）、QQ 音乐（qq）、网易云（netease）、酷狗（kugou）、酷我（kuwo）或 lyrics.ovh（lyricsovh）。'},
-  DISCOVER_MISSING:{value:'true',label:'发现无词歌曲',help:'尝试让 Spotify 为缺词歌曲打开歌词入口。'},
+  DISCOVER_MISSING:{value:'true',label:'发现无词歌曲',help:'补全缺失或空白的歌词卡片，保留已有卡片。仅在 Spotify 发出歌词请求后查词。'},
   SOURCE_TRANSLATIONS:{value:'true',label:'复用来源译文',help:'目标为简体中文时，复用可逐行对齐的来源译文，减少翻译请求。'},
   REPLACE_UNSYNCED:{value:'true',label:'升级静态歌词',help:'官方歌词没有时间轴时，尝试换成匹配的同步歌词，匹配不到则保留官方原词。'},
   NETWORK_MODE:{value:'online',label:'联网模式',help:'online 可联网补词和翻译，cache-only 只使用已有缓存。'},
@@ -21,7 +21,7 @@ const settings={
   FETCH_ARTWORK_COLOR:{value:'true',label:'读取封面配色',help:'缺少配色时联网取色。关闭后使用已缓存配色或中性灰。'},
   MEMORY_MODE:{value:'standard',label:'缓存容量',help:'standard 最多 128 条、64,000 字符，compact 最多 64 条、32,000 字符。'},
   PREFERRED_SOURCE:{value:'auto',label:'优先歌词源',help:'备用歌词源设为 auto 时，可填写一个来源代码优先查询，其他来源继续尝试。'},
-  LOOKUP_LOG:{value:'false',label:'补词日志',help:'排查无词时设为 true，在 Surge 脚本日志查看响应状态和各来源结果。默认关闭，插件不记录歌曲、歌词、网址或凭据。'},
+  LOOKUP_LOG:{value:'false',label:'补词日志',help:'设为 true 后可查看卡片请求、入口处理、歌词响应和各来源结果。默认关闭，插件不记录歌名、歌词、网址或凭据。'},
 };
 export const surgeDefaults=Object.fromEntries(Object.entries(settings).map(([name,{value}])=>[name,value]));
 const overview=[
@@ -30,16 +30,17 @@ const overview=[
   '2. 歌词翻译。中文原词保留，其他语言可翻译。',
   '3. 手机正文限量。过大的响应由 Spotify 原样接收。',
   '4. Mac 逐行双语。在可兼容的歌词中同时显示原词和译文。',
+  '5. 歌词入口。补全空白卡片，保留已有歌词入口。可在补词日志中查看处理结果。',
   '使用时需开启 Surge 的 HTTPS 解密。',
-  '更新于 2026-12-30 10:33:22（UTC+8）。',
+  '更新于 2026-12-31 09:01:51（UTC+8）。',
 ].join('　');
 
 const host=String.raw`^https://(?:spclient\.wg|[a-z0-9-]+-spclient)\.spotify\.com(?::443)?/`;
 const lyrics=String.raw`color-lyrics/v2/track/[0-9A-Za-z]{22}(?:/image/[^?#\s]+)?/?`;
 const track=String.raw`metadata/4/track/[0-9a-f]{32}`;
 const scroll=String.raw`scrollsita/v1/scroll/spotify(?::|%3[aA])track(?::|%3[aA])[0-9A-Za-z]{22}/?`;
-const startup=[String.raw`extended-metadata/v0/extended-metadata/?`,
-  String.raw`user-customization-service/v1/customize/?`,String.raw`bootstrap/v1/bootstrap/?`,String.raw`v1/customize/?`];
+const batch=String.raw`extended-metadata/v0/extended-metadata/?`;
+const startup=[String.raw`user-customization-service/v1/customize/?`,String.raw`bootstrap/v1/bootstrap/?`,String.raw`v1/customize/?`];
 const playback=[String.raw`context-resolve/v1/spotify(?::|%3[aA])[^?#\s/]+/?`,String.raw`connect-state/v1/devices/[0-9A-Za-z_-]{16}[0-9A-Za-z_-]*/?`];
 const pattern=paths=>host+'(?:'+paths.join('|')+String.raw`)(?:\?.*)?$`;
 
@@ -62,12 +63,13 @@ export function createSurgeModule(scriptPath=name=>runtimeURL(runtimeDir+name)) 
     '#!arguments-desc='+['true 表示开启，false 表示关闭。',...help].join('　'),
     '',
     '[Script]',
-    `VerseLyrics-Request = type=http-request,pattern=${pattern([lyrics,track,scroll,...startup])},script-path=${scriptPath(names.request)},timeout=3,argument="${args}",engine=jsc`,
+    `VerseLyrics-Request = type=http-request,pattern=${pattern([lyrics,track,scroll,batch,...startup])},script-path=${scriptPath(names.request)},timeout=3,argument="${args}",engine=jsc`,
     response('iOS-Lyrics',[lyrics],names.lyrics,64000,12,'IOS'),
     response('iOS-Track',[track,scroll],names.entry,64000,3,'IOS'),
+    response('iOS-Batch',[batch],names.entry,98304,3,'IOS'),
     response('iOS-Startup',[...startup,...playback],names.entry,32000,3,'IOS'),
     response('Mac-Lyrics',[lyrics],names.lyrics,262144,12,'MACOS'),
-    response('Mac-Entry',[track,scroll,...startup,...playback],names.entry,131072,3,'MACOS'),
+    response('Mac-Entry',[track,scroll,batch,...startup,...playback],names.entry,131072,3,'MACOS'),
     '',
     '[MITM]',
     'hostname = %APPEND% spclient.wg.spotify.com, *-spclient.spotify.com',

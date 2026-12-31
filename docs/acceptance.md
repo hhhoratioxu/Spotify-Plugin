@@ -1,5 +1,25 @@
 # 验收状态
 
+## 2026-12-31 · Surge 6 无歌词卡片
+
+用户反馈 iPhone 播放[《傻笑》](https://open.spotify.com/track/3xq7azfdQ3ESaxBDnioxmS)时没有歌词卡片或按钮。未采集用户手机的网络内容。下列测试定位了会导致同类症状的缺陷，尚未确定这台 iPhone 触发了其中哪一个。
+
+| 检查 | 结果 |
+| --- | --- |
+| 原生入口 | 约 48 KB 的批量曲目信息和含空歌词字段的卡片由旧版跳过。新版能更新当前曲目的入口，保留有效卡片、其他字段和权限提示。 |
+| 补词匹配 | Mac 上的 Surge 脚本测试器完成 5 次回放。单独模拟歌词 404 时，公开搜索能匹配 QQ、网易云的《十二新作》原版。正文和时间点由测试代码提供。 |
+| 桌面客户端逻辑 | 只读核对已安装的 Spotify 1.3.14.3042 和 5 个模块的哈希，在隔离环境模拟界面与网络。实际查询逻辑在收到修正后的元数据后发起第二次请求，解析了 Surge 的英文和繁中两组测试响应，时间点为 1,000 和 4,000 毫秒。 |
+| 构建和回归 | 8 个展开后的临时配置通过 Surge 语法检查。独立构建通过 876 项 Node、18 项 Python、1,011 项当前核心、2,248 项历史基线和 72 项进程内接口测试。该 Mac 上的 Node 测试无跳过。没有受支持的本地 Spotify 桌面快照时，依赖它的测试会显式跳过。 |
+| 入口脚本内存 | macOS JavaScriptCore 单独运行入口脚本，20 组测试中最高为 25,903,608 字节。使用预设的 iOS 分支和共享模拟缓存，不含真实 WebView、VPN 进程或网络缓冲。 |
+| 连续切歌和重复请求 | 在同一个模拟环境中运行三个 Surge 脚本。依次切换 40 首时进程峰值最高为 10,781,248 字节。保留 8 个重复请求的执行环境时峰值最高为 27,869,760 字节，其中 7 个请求未重复联网。以上为桌面进程的 physical footprint。 |
+| 仍待实机验收 | iPhone 上卡片可见、客户端自动请求正文、歌词显示与跳转同步、整个 VPN 峰值低于 40,000,000 字节，以及 Mac 的 Spotify 界面。 |
+
+[测试与配置记录](../evidence/surge6-iphone-discovery.json) · [Mac 客户端逻辑](../Loon/Development/SpotifyMacMetadata20261114/evidence/desktop-contract-1.3.14.3042.json) · [入口内存](../evidence/surge6-entry-memory.json) · [连续切歌内存](../evidence/surge6-playback-memory.json) · [独立构建](../evidence/independence.json) · [无词排查](../Surge/Docs/SpotifyLyrics.md#完全没有歌词时)
+
+在 macOS 上运行 `node tools/build.mjs` 后，用 `node --test tools/surge-discovery.test.mjs` 重放入口和补词。用 `node tools/surge-entry-memory.mjs` 单测入口，再运行 `node tools/surge-playback-memory.mjs` 复测标准和紧凑缓存、连续切歌及重复请求。两项内存测试都使用本地 JavaScriptCore 和模拟数据，不会启动 Spotify。
+
+## 早期验收
+
 2026-12-08 Surge 6 的手机和 Mac 共用一个订阅，补词使用同一 Spotify 曲目的简体中文资料和原名。Mac 的 Surge 6.13 在模拟 404 上从空缓存经真实 Spotify 与 LRCLIB 请求取得《First Love》的 35 行同步歌词。桌面双语与跨语言查找另有自动回放。此次未播放歌曲，Spotify 界面和 iPhone 整扩展低于 40 MB 仍待实机验收。[Surge 验证说明](../Surge/Docs/SpotifyLyrics.md)
 
 2026-11-30 Surge 6 使用本机版式选择 iOS 或 Mac 的正文上限。已核对生效配置语法，并通过模拟 Surge 原生接口的补词、翻译、Mac 双语和超限回归。iPhone 的 VPN 峰值及真实播放待实机量测。[Surge 安装与验证](../Surge/Docs/SpotifyLyrics.md)

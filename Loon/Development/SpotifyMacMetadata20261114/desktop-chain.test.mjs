@@ -15,7 +15,9 @@ for(const metadataBody of [{has_lyrics:false},{},{hasLyrics:true}])test('actual 
 });
 test('actual packaged modules enable color-lyrics JSON after decoded has_lyrics true',options,async()=>{
   const h=desktopHarness(packaged,{metadataBody:{has_lyrics:true},lyricBody:valid()}),result=await h.settle();assert.equal(result.data.hasLyrics,true);assert.equal(h.requests.length,2);assert.equal(h.requests[1].host,'https://spclient.wg.spotify.com/color-lyrics/v2');assert.equal(h.requests[1].query.format,'json');
-  assert.equal(h.queries.find(q=>q.queryKey[0]==='useLyricsAvailability').staleTime,600000);
+  const availability=h.queries.find(q=>q.queryKey[0]==='useLyricsAvailability');
+  assert.equal(availability.staleTime,600000);
+  if(packaged.version==='1.3.14.3042')assert.equal(availability.gcTime,1800000);
 });
 test('actual availability feature gate remains necessary; candidate does not bypass it',options,async()=>{
   const h=desktopHarness(packaged,{feature:false,metadataBody:{has_lyrics:true},lyricBody:valid()});assert.equal((await h.settle()).data.hasLyrics,false);assert.equal(h.requests.length,0);

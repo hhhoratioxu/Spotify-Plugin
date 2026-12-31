@@ -14,8 +14,14 @@ if(packaged){
   const falseGate=desktopHarness(packaged,{metadataBody:{has_lyrics:false}});await falseGate.settle();
   const rejected=desktopHarness(packaged,{metadataBody:{has_lyrics:true},lyricBody:JSON.parse(before.effective)}),bad=await rejected.settle();
   const accepted=desktopHarness(packaged,{metadataBody:{has_lyrics:true},lyricBody:JSON.parse(after.effective)}),good=await accepted.settle();
-  report.facts={decodedFalseMakesNoLyricsRequest:falseGate.requests.length===1,metadataHelperSpecifiesNoFormatQuery:falseGate.requests[0].query===undefined,availabilityStaleTimeMs:falseGate.queries.find(q=>q.queryKey[0]==='useLyricsAvailability').staleTime,
+  const availability=falseGate.queries.find(q=>q.queryKey[0]==='useLyricsAvailability');
+  report.facts={decodedFalseMakesNoLyricsRequest:falseGate.requests.length===1,metadataHelperSpecifiesNoFormatQuery:falseGate.requests[0].query===undefined,availabilityStaleTimeMs:availability.staleTime,
+    ...(packaged.version?{availabilityGcTimeMs:availability.gcTime}:{}),
     existingFallbackHasNoPreviewLines:!Object.hasOwn(JSON.parse(before.effective).lyrics,'previewLines'),packagedParserRejectsExistingFallback:bad.error&&rejected.errors()[0]?.name==='TypeError',candidatePassesPackagedParser:good.error===false&&good.data.hasLyrics===true,candidateKeepsSourceRequestCount:before.calls.length===after.calls.length,startTimes:Array.from(good.data.lyrics,l=>l.start),previewLines:Array.from(good.data.previewLines)};
 }
-mkdirSync(new URL('evidence/',here),{recursive:true});writeFileSync(new URL('evidence/desktop-contract.json',here),JSON.stringify(report,null,2)+'\n');
+const suffix=packaged?.version?'-'+packaged.version:'';
+if(packaged) {
+  mkdirSync(new URL('evidence/',here),{recursive:true});
+  writeFileSync(new URL('evidence/desktop-contract'+suffix+'.json',here),JSON.stringify(report,null,2)+'\n');
+}
 console.log(JSON.stringify(report));
