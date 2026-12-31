@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-31T01:10:00.526Z",
+  "recordedAt": "2026-12-31T04:31:42.549Z",
   "scope": "Copy outside Proxy with no Git database and freshly installed locked dependencies; build and fixture tests only",
   "parentGitAvailable": false,
   "commands": [
@@ -13,8 +13,8 @@
         "--no-fund"
       ],
       "exitCode": 0,
-      "durationMs": 394,
-      "tail": "\nadded 11 packages in 299ms\n\n"
+      "durationMs": 407,
+      "tail": "\nadded 11 packages in 331ms\n\n"
     },
     {
       "label": "build",
@@ -23,8 +23,8 @@
         "tools/build.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 5496,
-      "tail": "{\"built\":19,\"core\":\"3.2.2\",\"patch\":\"surge-iphone-card-discovery\",\"published\":false}\n\n"
+      "durationMs": 5748,
+      "tail": "{\"built\":19,\"core\":\"3.2.2\",\"patch\":\"surge-iphone-playback-discovery\",\"published\":false}\n\n"
     },
     {
       "label": "memory-fixture-build",
@@ -33,7 +33,7 @@
         "Loon/Development/SpotifyNativeMemory20261114/prepare.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 927,
+      "durationMs": 934,
       "tail": "{\"path\":\"/verselyrics-native-e64b8907f0\",\"cases\":18,\"productionStorageAccessed\":false}\n\n"
     },
     {
@@ -43,7 +43,7 @@
         "Loon/Development/SpotifyNativeMemory20261114/preflight-offline.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 760,
+      "durationMs": 743,
       "tail": "{\"completed\":72,\"matched\":72,\"networkRequests\":0,\"nativeAcceptance\":false}\n\n"
     },
     {
@@ -53,8 +53,8 @@
         "tools/test.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 1426,
-      "tail": ".........\n----------------------------------------------------------------------\nRan 9 tests in 0.003s\n\nOK\n......\n----------------------------------------------------------------------\nRan 6 tests in 0.000s\n\nOK\n...\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nOK\n"
+      "durationMs": 1457,
+      "tail": ".........\n----------------------------------------------------------------------\nRan 9 tests in 0.004s\n\nOK\n......\n----------------------------------------------------------------------\nRan 6 tests in 0.000s\n\nOK\n...\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\n\nOK\n"
     },
     {
       "label": "current-core-compatibility",
@@ -63,8 +63,8 @@
         "tools/test-current-core.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 904,
-      "tail": "{\"recordedAt\":\"2026-12-31T01:10:10.764Z\",\"scope\":\"Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged\",\"tests\":1011,\"passed\":1011,\"failed\":0,\"skipped\":0,\"excludedByRequestedPolicy\":8,\"supersededAssertions\":8,\"replacementTests\":[\"tools/translation-policy.test.mjs\",\"tools/translation-native.test.mjs\"],\"success\":true}\n\n"
+      "durationMs": 831,
+      "tail": "{\"recordedAt\":\"2026-12-31T04:31:52.989Z\",\"scope\":\"Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged\",\"tests\":1011,\"passed\":1011,\"failed\":0,\"skipped\":0,\"excludedByRequestedPolicy\":8,\"supersededAssertions\":8,\"replacementTests\":[\"tools/translation-policy.test.mjs\",\"tools/translation-native.test.mjs\"],\"success\":true}\n\n"
     },
     {
       "label": "baseline",
@@ -73,17 +73,17 @@
         "tools/test-baseline.mjs"
       ],
       "exitCode": 0,
-      "durationMs": 6434,
-      "tail": "1..2248\n# tests 2248\n# suites 0\n# pass 2248\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 3541.373\n\n\n"
+      "durationMs": 6615,
+      "tail": "1..2248\n# tests 2248\n# suites 0\n# pass 2248\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 3642.490833\n\n\n"
     }
   ],
   "success": true,
   "nativeAcceptance": false,
   "regression": {
-    "recordedAt": "2026-12-31T01:10:09.619Z",
+    "recordedAt": "2026-12-31T04:31:51.893Z",
     "node": {
-      "tests": 876,
-      "passed": 876,
+      "tests": 945,
+      "passed": 945,
       "failed": 0,
       "skipped": 0,
       "cancelled": 0
@@ -113,7 +113,7 @@
     "scope": "Offline VM/fixtures and Python unit tests; packaged client modules use mocks; no native Loon or Spotify actions"
   },
   "baseline": {
-    "recordedAt": "2026-12-31T01:10:17.189Z",
+    "recordedAt": "2026-12-31T04:31:59.593Z",
     "sourceCommit": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
     "restoredFiles": 125,
     "tests": 2248,
@@ -122,7 +122,7 @@
     "scope": "Historical source in a temporary directory; synthetic transport; not native Spotify acceptance"
   },
   "currentCore": {
-    "recordedAt": "2026-12-31T01:10:10.764Z",
+    "recordedAt": "2026-12-31T04:31:52.989Z",
     "scope": "Original core test files executed against the current maintained source and staged native runtimes in a temporary directory; history files unchanged",
     "tests": 1011,
     "passed": 1011,
@@ -147,12 +147,12 @@
   },
   "build": {
     "core": "3.2.2",
-    "patch": "surge-iphone-card-discovery",
+    "patch": "surge-iphone-playback-discovery",
     "displayName": "SpotifyLyrics",
     "inputs": "maintained src/build.mjs and shared core; local source snapshots for historical diagnostics; no parent Git lookup",
     "network": "none",
     "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-    "runtimeCommit": "293592dd07495f600dddfe54dcab8972166cb8b9",
+    "runtimeCommit": "ff61de682760f4d94a2e86f07c718f2a10cc33c9",
     "subscriptionURLsChanged": true,
     "artifacts": [
       {
@@ -162,38 +162,38 @@
       },
       {
         "path": "Egern/script/SpotifyLyrics/spotify-lyrics-entry.js",
-        "bytes": 32050,
-        "sha256": "01ddc162c0e6ed9f5e7e1c426ae9fba6752cafae5a94cbab0b6f14da18735c78"
+        "bytes": 33715,
+        "sha256": "c867a32d936d2a9cabf7b1c567eb158e63c43be52c135f74d9b9df68917a2648"
       },
       {
         "path": "Egern/script/SpotifyLyrics/spotify-lyrics-request.js",
-        "bytes": 2931,
-        "sha256": "d5531a4ce9555006e2f5aef54d0fe6e1df0074bea75f44a193ac23c6ee75a1bd"
+        "bytes": 2944,
+        "sha256": "ed2edc8b584fb121a884371e3a3773e3a6db3eb47c7c0833633bd5a4e50890ec"
       },
       {
         "path": "Egern/script/SpotifyLyrics/spotify-lyrics.js",
-        "bytes": 101962,
-        "sha256": "0104fde8dab73623b3286687b15ca02ac5531438638634f3311e60d1195cee21"
+        "bytes": 107133,
+        "sha256": "6f93958ea9e7f2d722ac0bbc6a3266492547e802225abd31f684363c62da7a49"
       },
       {
         "path": "Loon/script/SpotifyLyrics.Entry.js",
-        "bytes": 39981,
-        "sha256": "6de4aeef3590de283327131cd5950a58dd93267a786adcb005716db8c703ce7e"
+        "bytes": 42077,
+        "sha256": "ab4bf67c1db63b060fd04e58afe1dc48ecad07a3db19fade795932247056f865"
       },
       {
         "path": "Loon/script/SpotifyLyrics.Entry.Mac.js",
-        "bytes": 57619,
-        "sha256": "386871341dcfa695f3a47177c709c073bdad8c0ec710fbfc7f20f57c0367c3b6"
+        "bytes": 58769,
+        "sha256": "9562250e5be066e6cf35ea077fc80dd39b004ab393a5f5e046cbf74039799b65"
       },
       {
         "path": "Loon/script/SpotifyLyrics.js",
-        "bytes": 112006,
-        "sha256": "4bfdb59bbd4ccab819aacf03574d16bfe0c763e1e410d7a4d03ae48daf247de6"
+        "bytes": 117182,
+        "sha256": "a5f048340743b3484c88d0e7c3430da2238e05def0c9c734f81944ad08a9bb62"
       },
       {
         "path": "Loon/script/SpotifyLyrics.Mac.js",
-        "bytes": 131455,
-        "sha256": "e0347d42d5048b36802827d051b60859ea5b283ea8d00fe903bb57a44ab22658"
+        "bytes": 137474,
+        "sha256": "550f93932a8751223fc2b8c286792a2a4cd91be8fc476a1e6960cf6925539857"
       },
       {
         "path": "Loon/script/SpotifyLyrics.Request.Mac.js",
@@ -207,58 +207,66 @@
       },
       {
         "path": "QuantumultX/script/SpotifyLyrics.Entry.js",
-        "bytes": 35257,
-        "sha256": "e6ae4beb476ae3547db421719eec629805c442df74e88b6bd1f361704d071836"
+        "bytes": 36922,
+        "sha256": "33eef988fe785fc37ab19e78e47dd02b4d79f8b542c19db62b7b1006deddb257"
       },
       {
         "path": "QuantumultX/script/SpotifyLyrics.js",
-        "bytes": 112767,
-        "sha256": "2dde5b923ffa58d3a8c67bf7d32d8c6f4dd77377507842127a2e4b9239628ce0"
+        "bytes": 117943,
+        "sha256": "e1a97db7a9f821a8ab1f54313a34fa37d7238926b880989a7e1976052e2eaae9"
       },
       {
         "path": "QuantumultX/script/SpotifyLyrics.Request.js",
-        "bytes": 4853,
-        "sha256": "f9615506ff41006f6109c480c2314e0e921465c95122b53f4f9aa9ddabb93f40"
+        "bytes": 4866,
+        "sha256": "ae0aade19a6e99943fb1974d6b3b64c7e083c9a5f387e9c3f1d71c6c0128ae7c"
       },
       {
         "path": "Shadowrocket/script/SpotifyLyrics.Entry.js",
-        "bytes": 34633,
-        "sha256": "1a4a83fc03f7bf4a3bff8f10edff70348ade01b273e80aa624affdf0343d58aa"
+        "bytes": 36298,
+        "sha256": "38c6fcbf51d20f263ca29ffa3fbaeade9e297bebb092cf9f08b224ae27c7f05a"
       },
       {
         "path": "Shadowrocket/script/SpotifyLyrics.js",
-        "bytes": 111820,
-        "sha256": "8d8a34f9abc81b22e08b598ecf6afe5c39fd367a444c776477e62a1262dd2d5b"
+        "bytes": 116996,
+        "sha256": "75ca816d62c6a28aa1e5cf660ece69e9465ab01c2cfe0471ff6541ed27a29f4a"
       },
       {
         "path": "Shadowrocket/script/SpotifyLyrics.Request.js",
-        "bytes": 4697,
-        "sha256": "5c0728f789804d0bb291c39140d14b1d7006fd5125847e2778cff2a317fff07d"
+        "bytes": 4710,
+        "sha256": "8719b776735498fe528614c55b58e35d249ad428a7a0f921d1631008c8af7f5f"
       },
       {
         "path": "Surge/script/SpotifyLyrics.Entry.js",
-        "bytes": 40895,
-        "sha256": "b312beed6af2885ffb5264f5eaf79c3fa329a6adadb54266f1e8641d924f16b3"
+        "bytes": 47232,
+        "sha256": "f14fc19060fa26b33899669ef4a18d181c1b57aec12084f6de21307243cc0996"
       },
       {
         "path": "Surge/script/SpotifyLyrics.js",
-        "bytes": 123909,
-        "sha256": "03fdbd9ad08d39993d8bd9a960eaa644a9901457d84bec7735aa8a1d314fb0c2"
+        "bytes": 131103,
+        "sha256": "e7b3111651e1b2747786aa7d6c3cba19f86fa05f87bdd2e9ccd952e5d33ba9e6"
       },
       {
         "path": "Surge/script/SpotifyLyrics.Request.js",
-        "bytes": 5088,
-        "sha256": "76f1909a9919fa49b823543299c1e24e85f063f12ad48af316e6f412fb3fda1e"
+        "bytes": 8423,
+        "sha256": "1aaacce721c66b17e67db9760695cbabbdf7499a8dcdbf5bdc5e14974974997e"
       }
     ],
     "sourceInputs": [
       {
         "path": "src/build.mjs",
-        "sha256": "3d7c187446e0d84067ca7a5f280f465365d1cdf940ce1105b975d8080f481f6f"
+        "sha256": "a905b273bcb19eabfb69719c6acca38636f03b88561c13cf406c66f4bbf5f51c"
+      },
+      {
+        "path": "src/surge-status.mjs",
+        "sha256": "f66bb29256a11e29ac61a4bd459b08865de8a285b763f12f6ebd50928ea2f60a"
+      },
+      {
+        "path": "src/surge-tracks.mjs",
+        "sha256": "425471413a5165d98bfce6556ffe29e3b2770d00464f385228d396753799098d"
       },
       {
         "path": "src/spotify-lyrics.js",
-        "sha256": "68bbb0e93034ba68e557f937ecc220efd70f6d12da10ffb2c45e24dc8f6b98e4"
+        "sha256": "0bbfef1d45993bce372c7500de2cadff1c4d9cda5971118d7d6565c443af8860"
       },
       {
         "path": "src/native-adapter.js",
@@ -274,11 +282,11 @@
       },
       {
         "path": "src/mac-metadata.mjs",
-        "sha256": "716bb2c695f4a0645c3ec684dece3492294649f74d11bf897b2cca8f5fccea82"
+        "sha256": "72d899102216d66e9eca7b1be2b519aaded5405811e9e96ea22c1ff231dd86ad"
       },
       {
         "path": "Loon/Development/SpotifyMacMetadata20261114/bounded-json.mjs",
-        "sha256": "6976763f3040d6deb6d006961d7ded7402665d6a4fba08cb8b5c50dd306658ae"
+        "sha256": "2be4805181168a8cb16ff02f91f91436413de2173375f0a1dcf41f1a3d1bd559"
       },
       {
         "path": "src/spotify-versions.js",
@@ -286,11 +294,11 @@
       },
       {
         "path": "src/mac-network.mjs",
-        "sha256": "8f442d75f0116209f25b196b7440f7899ddb034f58f1dec8b1efcdf524ccac8c"
+        "sha256": "8fc5ebabb5949b803b9cd53d64380e4e2206dd8e44c10007133321ea5e11dae2"
       },
       {
         "path": "tools/mac-runtime.mjs",
-        "sha256": "79a6638bc0f836d1912fa600c8801195cdc5b9c1d7fd9fdb6c597b368f4fb9cc"
+        "sha256": "49218d3317e7370b9b06ecb6a049a1d9e75d15187a2b7e4573892a45310b9de8"
       },
       {
         "path": "tools/mac-metadata-cache.mjs",

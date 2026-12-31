@@ -1,0 +1,379 @@
+{
+  "version": "2026.12.31.1",
+  "versionDateUTC8": "2026-12-31 12:30:21",
+  "runtimeCommit": "ff61de682760f4d94a2e86f07c718f2a10cc33c9",
+  "previousRuntimeCommit": "293592dd07495f600dddfe54dcab8972166cb8b9",
+  "moduleSHA256": "bdd948b7e56b83b5b34b63629dcdfa11f8a6a700daa951ed3c9279db9aa5b1b6",
+  "runtimeSHA256": {
+    "SpotifyLyrics.Entry.js": "f14fc19060fa26b33899669ef4a18d181c1b57aec12084f6de21307243cc0996",
+    "SpotifyLyrics.js": "e7b3111651e1b2747786aa7d6c3cba19f86fa05f87bdd2e9ccd952e5d33ba9e6",
+    "SpotifyLyrics.Request.js": "1aaacce721c66b17e67db9760695cbabbdf7499a8dcdbf5bdc5e14974974997e"
+  },
+  "scope": "Surge for macOS 6.13.1. WebView evaluator with synthetic native metadata and card payloads, manually invoked lyric HTTP 404, public catalog searches and authored test text. No Spotify session, music, live lyric fetch or sound. The iOS branch ran on a Mac.",
+  "reportedRequest": {
+    "trackId": "76fA8sJqN2JGonoyv474Uj",
+    "language": "en-GB",
+    "explicitPort": 443,
+    "simulatedRuleHits": [
+      "request",
+      "iOS-response"
+    ],
+    "realStatus": null,
+    "evidenceOfRequestForOtherTrack": false
+  },
+  "unverified": [
+    "iPhone Spotify UI",
+    "macOS Spotify UI",
+    "automatic lyric fetch by the iOS client",
+    "iPhone VPN footprint below 40000000 bytes",
+    "live timing and seeking"
+  ],
+  "profileChecks": {
+    "engine": "macOS surge-cli --check on expanded temporary profiles",
+    "rows": [
+      {
+        "branch": "IOS",
+        "log": false,
+        "local": false,
+        "exitCode": 0,
+        "rules": 5
+      },
+      {
+        "branch": "IOS",
+        "log": false,
+        "local": true,
+        "exitCode": 0,
+        "rules": 5
+      },
+      {
+        "branch": "MACOS",
+        "log": false,
+        "local": false,
+        "exitCode": 0,
+        "rules": 3
+      },
+      {
+        "branch": "MACOS",
+        "log": false,
+        "local": true,
+        "exitCode": 0,
+        "rules": 3
+      },
+      {
+        "branch": "IOS",
+        "log": true,
+        "local": false,
+        "exitCode": 0,
+        "rules": 5
+      },
+      {
+        "branch": "IOS",
+        "log": true,
+        "local": true,
+        "exitCode": 0,
+        "rules": 5
+      },
+      {
+        "branch": "MACOS",
+        "log": true,
+        "local": false,
+        "exitCode": 0,
+        "rules": 3
+      },
+      {
+        "branch": "MACOS",
+        "log": true,
+        "local": true,
+        "exitCode": 0,
+        "rules": 3
+      }
+    ]
+  },
+  "panel": {
+    "method": "surge-cli script evaluate, JavaScriptCore, synthetic panel input and isolated store, real local read-only feature flags",
+    "titleAndEmptyStateVerified": true
+  },
+  "catalog": [
+    {
+      "id": "76fA8sJqN2JGonoyv474Uj",
+      "title": "千里之外",
+      "album": "周杰倫2007世界巡迴演唱會",
+      "durationMs": 257133,
+      "qq": "0011wZyw0QhSI7",
+      "netease": "185733",
+      "artistUris": [
+        "spotify:artist:2elBjNSdBE2Y3f0j1mjrql",
+        "spotify:artist:6aSJ9LaNaHOKiPchLDYGYl"
+      ],
+      "artistCredits": {
+        "en-GB": [
+          "Jay Chou",
+          "Fei Yu-ching"
+        ],
+        "zh-CN": [
+          "周杰倫",
+          "費玉清"
+        ],
+        "zh-TW": [
+          "周杰倫",
+          "費玉清"
+        ]
+      }
+    },
+    {
+      "id": "3xq7azfdQ3ESaxBDnioxmS",
+      "title": "傻笑",
+      "album": "十二新作",
+      "durationMs": 289960,
+      "qq": "003t0fFq4JbjaR",
+      "netease": "25653003"
+    }
+  ],
+  "replays": [
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "build": "before",
+      "hostBranch": "iOS",
+      "locale": "zh-TW",
+      "metadata": "batch",
+      "simulatedQQ503": true,
+      "cardBytes": 129,
+      "candidate": null,
+      "outputStatus": 404,
+      "outputBytes": 0,
+      "elapsedMs": 829,
+      "runCompletedUTC": "2026-12-31T04:32:36+00:00",
+      "publicLookups": [
+        {
+          "service": "NetEase",
+          "status": 200
+        },
+        {
+          "service": "embed",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "build": "after",
+      "hostBranch": "iOS",
+      "locale": "en-GB",
+      "metadata": "direct",
+      "simulatedQQ503": false,
+      "cardBytes": 129,
+      "candidate": "0011wZyw0QhSI7",
+      "outputStatus": 200,
+      "outputBytes": 85,
+      "elapsedMs": 1156,
+      "runCompletedUTC": "2026-12-31T04:32:36+00:00",
+      "publicLookups": [
+        {
+          "service": "QQ",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "build": "after",
+      "hostBranch": "iOS",
+      "locale": "en-GB",
+      "metadata": "direct",
+      "simulatedQQ503": true,
+      "cardBytes": 129,
+      "candidate": "185733",
+      "outputStatus": 200,
+      "outputBytes": 96,
+      "elapsedMs": 416,
+      "runCompletedUTC": "2026-12-31T04:32:36+00:00",
+      "publicLookups": [
+        {
+          "service": "NetEase",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "build": "after",
+      "hostBranch": "iOS",
+      "locale": "en-GB",
+      "metadata": "cold",
+      "simulatedQQ503": false,
+      "cardBytes": 129,
+      "candidate": "185733",
+      "outputStatus": 200,
+      "outputBytes": 96,
+      "elapsedMs": 2421,
+      "runCompletedUTC": "2026-12-31T04:32:36+00:00",
+      "publicLookups": [
+        {
+          "service": "embed",
+          "status": 200
+        },
+        {
+          "service": "QQ",
+          "status": 200
+        },
+        {
+          "service": "NetEase",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "build": "after",
+      "hostBranch": "iOS",
+      "locale": "zh-TW",
+      "metadata": "batch",
+      "simulatedQQ503": true,
+      "cardBytes": 129,
+      "candidate": "185733",
+      "outputStatus": 200,
+      "outputBytes": 96,
+      "elapsedMs": 265,
+      "runCompletedUTC": "2026-12-31T04:32:36+00:00",
+      "publicLookups": [
+        {
+          "service": "NetEase",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "build": "after",
+      "hostBranch": "macOS",
+      "locale": "en-GB",
+      "metadata": "direct",
+      "simulatedQQ503": false,
+      "cardBytes": 129,
+      "candidate": "0011wZyw0QhSI7",
+      "outputStatus": 200,
+      "outputBytes": 85,
+      "elapsedMs": 1375,
+      "runCompletedUTC": "2026-12-31T04:32:36+00:00",
+      "publicLookups": [
+        {
+          "service": "QQ",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "build": "after",
+      "hostBranch": "iOS",
+      "locale": "en-GB",
+      "metadata": "direct",
+      "simulatedQQ503": false,
+      "cardBytes": 129,
+      "candidate": "003t0fFq4JbjaR",
+      "outputStatus": 200,
+      "outputBytes": 85,
+      "elapsedMs": 1780,
+      "runCompletedUTC": "2026-12-31T04:32:43+00:00",
+      "publicLookups": [
+        {
+          "service": "QQ",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "build": "after",
+      "hostBranch": "iOS",
+      "locale": "zh-TW",
+      "metadata": "batch",
+      "simulatedQQ503": true,
+      "cardBytes": 129,
+      "candidate": "25653003",
+      "outputStatus": 200,
+      "outputBytes": 96,
+      "elapsedMs": 246,
+      "runCompletedUTC": "2026-12-31T04:32:43+00:00",
+      "publicLookups": [
+        {
+          "service": "NetEase",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "build": "after",
+      "hostBranch": "iOS",
+      "locale": "en-GB",
+      "metadata": "cold",
+      "simulatedQQ503": false,
+      "cardBytes": 129,
+      "candidate": "003t0fFq4JbjaR",
+      "outputStatus": 200,
+      "outputBytes": 85,
+      "elapsedMs": 2694,
+      "runCompletedUTC": "2026-12-31T04:32:43+00:00",
+      "publicLookups": [
+        {
+          "service": "embed",
+          "status": 200
+        },
+        {
+          "service": "QQ",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "build": "after",
+      "hostBranch": "macOS",
+      "locale": "en-GB",
+      "metadata": "direct",
+      "simulatedQQ503": false,
+      "cardBytes": 129,
+      "candidate": "003t0fFq4JbjaR",
+      "outputStatus": 200,
+      "outputBytes": 85,
+      "elapsedMs": 1986,
+      "runCompletedUTC": "2026-12-31T04:32:43+00:00",
+      "publicLookups": [
+        {
+          "service": "QQ",
+          "status": 200
+        }
+      ]
+    }
+  ],
+  "overlap": [
+    {
+      "build": "before",
+      "scope": "Two distinct simultaneous synthetic iOS 404s, isolated store and fixture catalog, no network",
+      "retiredFirstRequest": true,
+      "outputStatus": [
+        404,
+        404
+      ]
+    },
+    {
+      "build": "after",
+      "scope": "Two distinct simultaneous synthetic iOS 404s, isolated store and fixture catalog, no network",
+      "retiredFirstRequest": false,
+      "outputStatus": [
+        200,
+        200
+      ]
+    }
+  ],
+  "references": [
+    "tools/surge-concert.test.mjs",
+    "tools/surge-discovery.test.mjs",
+    "tools/surge-player.test.mjs",
+    "tools/memory-admission.test.mjs",
+    "evidence/surge6-entry-playlists.json",
+    "evidence/surge6-playback-overlap.json",
+    "evidence/independence.json"
+  ]
+}

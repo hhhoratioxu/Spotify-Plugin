@@ -1,6 +1,6 @@
 # SpotifyLyrics · Surge 6
 
-本地构建版本为 `2026.12.31`，更新时间为 2026-12-31 09:01:51（UTC+8）。iPhone、iPad 和 Mac 使用同一个 Surge 6 模块，插件自动选择各平台的规则。远程订阅的版本以模块详情为准。[正式订阅](https://github.com/hhhoratioxu/Spotify-Plugin/releases/latest/download/SpotifyLyrics.sgmodule) · [Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule)
+本地构建版本为 `2026.12.31.1`，更新时间为 2026-12-31 12:30:21（UTC+8）。iPhone、iPad 和 Mac 使用同一个 Surge 6 模块，插件自动选择各平台的规则。远程订阅的版本以模块详情为准。[正式订阅](https://github.com/hhhoratioxu/Spotify-Plugin/releases/latest/download/SpotifyLyrics.sgmodule) · [Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule)
 
 可以继续使用 English (UK)、繁体中文或其他语言。插件保留 Spotify 的语言请求，曲名、艺人名和专辑名按应用原样显示。搜索用的名字只在后台处理，歌词译文语言仍由 `TARGET_LANGUAGE` 决定。
 
@@ -10,19 +10,19 @@
 2. 遇到缺少中文名的英文署名或歌名，优先用同一曲目 ID 查询 Spotify 公开的中文资料。插件核对曲目 ID、URI、时长、署名人数和录音版本。两份资料都提供 ISRC 时，该录音编号也必须一致。中文语言偏好只用于插件自己的后台查询。核实后的中文资料可在缓存容量内复用一天。
 3. 找不到可靠的中文名时保留原名。若有经过核对的录音署名，也可用该艺人登记的中文别名。对同名歌曲仍逐一核对完整署名、版本和时长。无法区分时放弃该来源。原有歌词和翻译功能不受搜索失败影响。
 
-已有可用的同步歌词或命中缓存时不为搜索另查中文资料。国际来源 LRCLIB 仍先按原始曲名、艺人和专辑精确查找。插件不把英文名交给机器翻译猜测音译。
+已有可用的同步歌词或命中缓存时不为搜索另查中文资料。国际来源 LRCLIB 仍先按原始曲名、艺人和专辑精确查找。插件不把英文名交给机器翻译猜测音译。 不同曲目的艺人 ID 完全可核对时，可以在本机复用已验证的中文署名。共享缓存内最多保存 16 个艺人 ID 与中文名，每项最多一天。
 
 网易云的曲库可能用日文作艺人主名，把中文名和英文名放在同一艺人的别名栏。插件核对这些署名和每位合唱者，再核对歌名、时长与录音版本。两位不同的艺人共用一个别名且录音无法区分时，会保留原响应。识别别名使用已有搜索结果，无需额外联网。[跨语言曲库示例](../../docs/localized-artist-matching.md#曲库实际使用的名字)
 
 中文原词保持，其他语言按目标设置进入翻译。中外文混合句保留中文片段，语言未知的纯汉字保留。Mac 的逐行同步和静态 JSON 歌词可在同一行记录中显示原词和译文。包含逐字时间轴的原词继续使用 Spotify 原有结构。[多语言修复记录](../../docs/translation-2026-11-15.md)
 
-优先核对同一专辑。跨专辑搜索要求曲名和全部艺人相符、时长差不超过 1 秒，且能确定唯一录音。现场、混音和翻唱版本继续分开核对。
+优先核对同一专辑。跨专辑搜索要求曲名和全部艺人相符、时长差不超过 1 秒，且能确定唯一录音。现场、混音和翻唱版本继续分开核对。 如果 Spotify 曲名省略了 Live，仍需核对具体演唱会。缺专辑时，仅在毫秒时长、发行日期、年份和所有歌手能交叉验证且录音唯一时才接受。[《千里之外》实测的曲库差异](../../docs/localized-artist-matching.md#曲库实际使用的名字)
 
 - QQ 音乐会出现同名艺人编号为 0 的记录。插件排除明确无效的署名。剩下多个无法区分的录音时，继续尝试其他来源。
 - 网易云音乐的精选集可能重复收录同一首歌。只有候选曲名、每位艺人的编号、有效 MV 编号及曲库登记的高音质文件大小都相同，且时长与 Spotify 精确到毫秒一致时，才合并这些跨专辑候选。核对只用搜索结果里的元数据，无需下载音频或视频。
 - LRCLIB 可合并时长和歌词证据完全相同的候选。酷狗只接受可核实的唯一时长。酷我只缩短搜索词，最终仍核对完整曲名和所有歌手。
 
-自动模式为 QQ 音乐搜索预留最多 2.4 秒，剩余时间不足时缩短。所有来源共用原有的 7 秒搜索预算，串行查询。旧版未命中的缓存会自动失效，已有成功缓存继续使用。
+自动模式为 QQ 音乐搜索预留最多 2.4 秒，剩余时间不足时缩短。所有来源共用原有的 7 秒搜索预算，串行查询。旧版未命中的缓存会自动失效，已有成功缓存继续使用。 iPhone 优先保留当前查询。另一首歌收到 404 时最多可并行补查一首，同一首歌不会重复联网。额外的冷请求忙时原样返回。Mac 最多允许四首歌独立查询。
 
 ## 安装与更新
 
@@ -30,7 +30,7 @@
 
 1. 在 Surge 的「模块」中启用 `SpotifyLyrics`，同一台设备只启用一份歌词处理模块。
 2. 使用已安装且信任的 Surge CA 证书并开启 HTTPS 解密。模块仅加入 `spclient.wg.spotify.com` 和 `*-spclient.spotify.com`。
-3. 在 Surge 模块详情中确认版本 `2026.12.31`，再重新打开 Spotify 并切换歌曲。无需选择手机版或 Mac 版。
+3. 在 Surge 模块详情中确认版本 `2026.12.31.1`，再重新打开 Spotify 并切换歌曲。无需选择手机版或 Mac 版。
 
 已使用[正式订阅](https://github.com/hhhoratioxu/Spotify-Plugin/releases/latest/download/SpotifyLyrics.sgmodule)的设备可直接更新原模块。使用 [Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) 时也只更新原模块。两个地址的更新进度可能不同。远程模块的三个运行脚本均指向固定提交，更新时请先确认模块版本号和脚本下载状态。
 
@@ -50,7 +50,7 @@
 | `NETWORK_MODE` | `online` | online 正常补词与翻译；cache-only 仅使用有效缓存，未缓存的歌曲无法补词，未缓存的句子不联网翻译。不影响 Spotify 自身联网。 可选：`online`, `cache-only`。 |
 | `REPLACE_UNSYNCED` | `true` | 开启：官方只有静态歌词时尝试备用同步源；未匹配保留官方原词。关闭：保留官方静态歌词，完全无词时的补词及翻译仍正常。 可选：`true`, `false`。 |
 | `SOURCE_TRANSLATIONS` | `true` | 目标为简体中文时，可复用逐行严格对齐的来源译文。关闭后使用翻译服务。 |
-| `LOOKUP_LOG` | `false` | 设为 `true` 可查看曲目信息、歌词卡片、正文请求和来源结果。插件只输出固定状态和 HTTP 状态码，不记录歌名、歌词、网址或凭据。 |
+| `LOOKUP_LOG` | `false` | 开启后，脚本日志和状态面板显示请求阶段、时间和结果。只保留固定状态与 HTTP 状态码，不写入歌名、曲目 ID、歌词、网址或凭据。关闭后刷新面板可清除本地状态。 |
 
 Surge 的模块参数页列出了每个选项的中文用途、默认值和常用填法。在该页编辑一次即可应用至所有脚本。繁体中文使用 `TARGET_LANGUAGE=zh-TW`。[Surge 模块参数表](https://manual.nssurge.com/profile/module.html#parameter-tables)
 
@@ -58,9 +58,13 @@ Surge 的模块参数页列出了每个选项的中文用途、默认值和常�
 
 ## 正文上限与验证
 
-在 Mac 的 Surge 6.13.1 脚本测试器中，用[《傻笑》](https://open.spotify.com/track/3xq7azfdQ3ESaxBDnioxmS)的公开曲目信息、模拟的空卡片和约 48 KB 的批量响应回放。旧版跳过了批量响应和空卡片。新版能补入同一曲目的卡片，在单独模拟的歌词 404 后，英文和繁中署名都能从公开搜索结果选出《十二新作》原版。模拟 QQ 搜索不可用时可转到网易云。歌词正文和时间点来自自编测试文本。没有实际播放或接触账户凭据。[分阶段记录](../../evidence/surge6-iphone-discovery.json)
+本次用 macOS 的 Surge 6.13.1 脚本测试器分别回放[《傻笑》](https://open.spotify.com/track/3xq7azfdQ3ESaxBDnioxmS)和[《千里之外》](https://open.spotify.com/track/76fA8sJqN2JGonoyv474Uj)。九组回放均选中对应录音。原版《傻笑》与演唱会版《千里之外》使用不同的公开曲目编号。后者的 `clientLanguage=en-GB` 与显式端口 `:443` 可以匹配本模块。测试用的歌词 404、卡片、歌词和时间点均为模拟输入。没有播放音乐，无法由此判断手机真实状态码、卡片显示或是否会自动请求歌词。[逐项记录](../../evidence/surge6-playback-discovery.json)
 
-批量预载超过 16 首时，插件只在有限的缓存空间内保存曲目信息，给最近的歌词和译文留出空间。入口脚本同步完成，不等待曲库响应。用 macOS JavaScriptCore 对入口脚本做 20 组压力回放，记录最高进程内存占用约 25.9 MB。在另一组测试中依次运行三个脚本，连续切换 40 首时最高约 10.8 MB，模拟 8 个重复请求且保留全部执行环境时最高约 27.9 MB。两组测量互相独立，均不含 iPhone 的 Surge VPN、WebView 和网络缓冲。手机整体峰值低于 40 MB 的目标仍需实机验证。[入口测量](../../evidence/surge6-entry-memory.json) · [连续切歌测量](../../evidence/surge6-playback-memory.json)
+入口支持单曲及批量元数据、卡片、播放列表、自动续播与播放状态。批量响应可为 Protobuf 或带有明确 Track 类型的 ProtoJSON。只接受能核对歌曲 URI 和 GID 的 TRACK_V4。异常、重复的控制字段、受限响应和不支持的结构会保留原文。最多处理 100 条批量曲目和 300 个播放列表曲目，入口不等待联网搜索。[批量结构](https://github.com/librespot-org/librespot/blob/dev/protocol/proto/extended_metadata.proto) · [曲目扩展](https://github.com/librespot-org/librespot/blob/dev/protocol/proto/entity_extension_data.proto) · [ProtoJSON](https://protobuf.dev/programming-guides/json/)
+
+批量预载超过 16 首时，曲目信息只使用部分缓存，给已有歌词和译文留出空间。macOS JavaScriptCore 的 48 组入口测试中最高约 28.3 MB。另 16 组测试同时运行三个脚本，顺序切换 40 首时最高约 10.3 MB，保留 8 个不同曲目的执行环境时最高约 31.5 MB。这些桌面测量不含 iPhone 的 VPN、WebView 和网络缓冲，不能据此判定整个 iPhone VPN 峰值低于 40,000,000 字节。[入口测试](../../evidence/surge6-entry-playlists.json) · [连续及并发测试](../../evidence/surge6-playback-overlap.json)
+
+### 之前的验证
 
 在 Mac 的 Surge 脚本测试器中，用《遇见》的真实 Spotify 专辑《上一首情歌 (國語精選)》和空缓存分别核对了 QQ 歌曲搜索结果。模拟 QQ 返回 503 时，网易云也能匹配。测试只联网查公开曲目信息，歌词和时间轴使用自编样本。iOS 分支在 Mac 上回放，实机播放与 iPhone VPN 内存峰值仍待验证。[本次验证记录](../../evidence/surge6-catalog-replay.json)
 
@@ -68,21 +72,28 @@ Surge 的模块参数页列出了每个选项的中文用途、默认值和常�
 
 ## 完全没有歌词时
 
-**没有卡片或按钮**时，先确认只启用一份模块，`DISCOVER_MISSING=true`，`FALLBACK_PROVIDER=auto`，`NETWORK_MODE=online`。临时把 `LOOKUP_LOG` 设为 `true`，完全退出 Spotify 后重新打开，切到另一首歌再切回目标曲目。在 Surge 脚本日志中查找 `[SpotifyLyrics]`。
+先在 Surge 的模块详情中确认版本是 `2026.12.31.1`，只启用一份 SpotifyLyrics。检查 `DISCOVER_MISSING=true`、`FALLBACK_PROVIDER=auto` 和 `NETWORK_MODE=online`。
+
+1. 在 iPhone 的「策略 / Policy」页或 Mac 的 Panels 菜单找到 **SpotifyLyrics**，点刷新。确认标题中的版本正确，并查看脚本和 HTTPS 解密开关。这一步只读本机 Surge 功能状态，不会改设置。[Surge 面板](https://manual.nssurge.com/tools/panel.html)
+2. 临时把「补词日志」设为 `true`，完全退出 Spotify 再打开，切到另一首歌后切回目标曲目。三分钟内再次刷新面板，检查「卡片」与「歌词」。需要更多信息时，可在脚本日志中查找 `[SpotifyLyrics]`。
+3. 每种请求只显示最近一次结果。不同阶段可能来自不同的预加载歌曲。看到一条歌词请求不代表目标歌曲也发出了请求。用分享链接中的 22 位曲目编号和最近请求中的编号在本机核对即可，无需发送请求内容。
 
 | 看到的记录 | 说明 |
 | --- | --- |
-| 完全没有记录 | 确认模块和三个脚本都已加载、HTTPS 解密生效。若客户端只读本地缓存，也可能没有新请求。 |
-| 只有「歌词卡片请求」或「批量曲目信息请求」 | 请求已进入脚本。响应可能未返回、超出上限或未进入响应规则。 |
+| 没有面板或标题版本较旧 | 确认本设备已启用新版模块，且三个脚本都能加载。脚本列表中的名称均以 `SpotifyLyrics-` 开头。 |
+| 脚本或 HTTPS 解密显示「关」 | 对应的全局开关处于关闭状态。两项都开启也不能证明对应域名的请求已成功解密。 |
+| 日志已开但近三分钟没有记录 | 可能只读了客户端缓存，或没有命中脚本。检查 spclient 解密、脚本下载和其他可能先匹配同一请求的模块。[Surge 响应规则](https://manual.nssurge.com/scripting/http-response.html) |
+| 「仅见请求」 | 还没有看到响应脚本完成。响应可能没有返回、超出正文上限，或由其他脚本处理。 |
 | 「歌词卡片 HTTP 200 已补入入口」或「已有入口」 | 卡片阶段已完成。接着查找「歌词正文请求」。如果没有这条记录，客户端尚未触发补词。 |
-| 「歌词响应 HTTP 404」 | 可以继续查看曲库匹配或超时记录。如果收到 401、403、限流或权限提示，插件保留原响应。 |
+| 「歌词 404 已补词」 | 原请求返回 404，插件生成了补充响应。显示结果仍由 Spotify 决定。 |
+| 「歌词 404 保留」或「查询忙」 | 未得到可靠歌词、当前仅使用缓存或正在处理其他歌曲。可查看来源搜索日志。401、403、限流和权限提示均保留原响应。 |
 | 「已生成补充歌词」但页面空白 | 已生成响应，仍需核对当前 Spotify 的显示行为。 |
 
 在 Mac 版 Spotify 1.3.14.3042 的隔离测试里，客户端将歌词可用性查询结果视为新鲜的时间为 10 分钟。已缓存的无词结果可能阻止再次请求。查询闲置后 30 分钟回收缓存，与前一个时间值用途不同。这些时间只在这个 Mac 版本上确认。iPhone 的实际行为仍需验证。[桌面检查记录](../../Loon/Development/SpotifyMacMetadata20261114/evidence/desktop-contract-1.3.14.3042.json)
 
-排查结束后关闭日志。反馈时只需复制插件输出的状态行，不要发送完整请求、凭据或网络抓包。
+排查结束后关闭日志并刷新一次面板。近三分钟以外的记录在刷新时移除。七个阶段各自只保存最近一条记录，不会不断累积。反馈时只需发送面板状态文字，无需提供完整请求、登录凭据或网络抓包。
 
-| Surge 平台 | 歌词正文 | 单曲信息与歌词卡片 | 批量曲目信息 | 启动配置与播放器状态 |
+| Surge 平台 | 歌词正文 | 单曲信息与歌词卡片 | 批量曲目、播放列表及自动续播 | 启动配置与播放状态 |
 | --- | ---: | ---: | ---: | ---: |
 | iPhone / iPad | 64,000 字节 | 64,000 字节 | 98,304 字节 | 32,000 字节 |
 | Mac | 262,144 字节 | 131,072 字节 | 131,072 字节 | 131,072 字节 |
@@ -99,7 +110,7 @@ Surge 对解压后的响应应用 `max-size`，超过上限时直接透传。响
 
 取得补充歌词后才取色，单次最多占用现有总预算中的 1.5 秒；公开元数据页已提供颜色时直接复用。成功缓存一天，失败短暂缓存五分钟并使用中性灰色。取色失败仍可返回已经找到的歌词。
 
-脚本不写入或记录 Spotify 授权令牌；仅在同一 Spotify 服务域名查询元数据时使用当前请求授权。歌词来源收到歌曲信息，Google 翻译服务收到待翻译歌词文本。取色仅向 `open.spotify.com` 发送歌曲 ID，不附带当前请求的 Spotify 授权、客户端令牌或 Cookie；无需新增解密域名。没有诊断通知或定时监测。
+Surge 版查曲目身份和配色时只请求公开的 Spotify 嵌入页，不重放 Spotify 授权、客户端令牌或 Cookie。歌词来源收到查询所需的公开曲目信息。启用在线翻译时，Google 翻译服务收到需要翻译的歌词文本。状态面板只在手动刷新时读本机功能开关和本地记录，不发送诊断通知或上传请求记录。
 
 ## 运行版本与接口
 

@@ -16,6 +16,16 @@ GitHub 仓库更名为 [Spotify-Plugin](https://github.com/hhhoratioxu/Spotify-P
 
 ## 曲库实际使用的名字
 
+### 2026-12-31 · 《千里之外》的演唱会版本
+
+Spotify 的[这条录音](https://open.spotify.com/track/76fA8sJqN2JGonoyv474Uj)曲名没有 Live，但专辑为《周杰倫2007世界巡迴演唱會》，时长 257,133 毫秒。英语、简中和繁中公开资料里的 [Jay Chou](https://open.spotify.com/artist/2elBjNSdBE2Y3f0j1mjrql) 与[周杰倫](https://open.spotify.com/artist/2elBjNSdBE2Y3f0j1mjrql)使用同一艺人 ID，Fei Yu-ching 与[費玉清](https://open.spotify.com/artist/6aSJ9LaNaHOKiPchLDYGYl)也使用同一艺人 ID。网易云把 Yu-Ching Fei 列在费玉清的艺人别名中。完整英文署名可离线转换，省去一次网络查询。单独的 Fei 或 Yu-ching 无法确认艺人。
+
+[QQ 音乐](https://y.qq.com/n/ryqq/songDetail/0011wZyw0QhSI7)和[网易云](https://music.163.com/song?id=185733)把演唱会录音标为 Live。歌手阵容和曲名必须一致，时长差不得超过一秒。只允许省略通用现场标记。专辑名称要能核对，包含年份的演唱会标题可省略一位署名歌手的前缀。城市、场次、翻唱和混音等差异都保留。
+
+首次请求只有曲目 ID 时，Spotify 公开嵌入页可能没有专辑。此时需要有年份的演唱会、精确到非整秒的相同时长和相符的发行日，且结果唯一。两边发行日期允许相差一个日历日。这首歌在 Spotify 的公开日期为 2008 年 1 月 31 日，网易云为 1 月 30 日。只有整秒且同时存在合理的录音室版与现场版时，放弃该来源。[回放结果](../evidence/surge6-playback-discovery.json)
+
+**其他歌手也使用同一套匹配规则。** Surge 在公开资料中看到艺人 URI 和中文名后，最多缓存 16 个对应关系，每项保留一天。后续曲目有可核对的 Spotify 艺人 ID 时，可以复用同一人的中文名。缓存没有取代曲名、版本、时长和全体歌手核对。缺少 ID、出现冲突或重名时，不从别人的记录推测中文名。Spotify 界面与语言请求保持原状。
+
 ### 2026-12-31 · 合唱署名
 
 [《傻笑》](https://open.spotify.com/track/3xq7azfdQ3ESaxBDnioxmS)时长 289,960 毫秒。Spotify 的公开资料在英区英文下署名 Jay Chou 和 Cindy Yen，简中与繁中下署名周杰倫和袁詠琳。三组资料中两位艺人的 Spotify URI 分别对应[周杰伦](https://open.spotify.com/artist/2elBjNSdBE2Y3f0j1mjrql)和[袁咏琳](https://open.spotify.com/artist/3IXhSUXNXO7Z6GnYufgpKR)。插件只使用核实过的完整艺名。单独的 Cindy 不能当作 Cindy Yen。
