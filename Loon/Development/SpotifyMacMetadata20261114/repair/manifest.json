@@ -30,18 +30,18 @@
     },
     {
       "kind": "lyrics",
-      "file": "SpotifyLyrics.Repair.lyrics.2b26eb29e2dd61e5.js",
-      "sha256": "2b26eb29e2dd61e5440c95321344e013f91ec2e7e0da5247d59ade149d17146a",
-      "bytes": 125723,
+      "file": "SpotifyLyrics.Repair.lyrics.382ba1486d2d1cef.js",
+      "sha256": "382ba1486d2d1ceff30d1adfe6a7afa4650dd739f9c9aba7b820f4a8a79f858d",
+      "bytes": 126177,
       "productionSource": "SpotifyLyrics.Mac.js",
       "productionSHA256": "df875afd50ef5f578c7079fff14ed6c7c2edd13b93ad05533ace86dd4ef96bd4",
       "pinnedCorePreserved": true
     },
     {
       "kind": "entry",
-      "file": "SpotifyLyrics.Repair.entry.e4dbe58a404cc381.js",
-      "sha256": "e4dbe58a404cc3811ed72bd75304b22402309f3e8d62be850f81b84f649b4a35",
-      "bytes": 59604,
+      "file": "SpotifyLyrics.Repair.entry.ea6b4b5ab853d9f8.js",
+      "sha256": "ea6b4b5ab853d9f8b6d7ae9374619fe9e1feb5a5ee10c7f4a143f5e08de4eb47",
+      "bytes": 60058,
       "productionSource": "SpotifyLyrics.Entry.Mac.js",
       "productionSHA256": "82c63d549cb90a014d043b89fec9421cd57d8bf85fa34ab8b722b465e9a25e5f",
       "pinnedCorePreserved": true
@@ -49,7 +49,7 @@
     {
       "kind": "profile",
       "file": "RepairMac.lpx",
-      "sha256": "a3b5cf7a5cf3f7a2a42f87d0bb817eb5dffaaf38326f40c99922af8603a7f6cd",
+      "sha256": "196e122d9631fecb02921d4f834118a619426944a32764d0bdf839eacc7137f0",
       "bytes": 6403
     }
   ]

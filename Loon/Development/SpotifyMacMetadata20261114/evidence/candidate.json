@@ -5,8 +5,8 @@
   "production": "795c677b0d115cab5eb8e4f959424d905a98e3ff",
   "originalEntrySHA256": "82c63d549cb90a014d043b89fec9421cd57d8bf85fa34ab8b722b465e9a25e5f",
   "candidate": {
-    "bytes": 42218,
-    "sha256": "5d5f00d7da4ecbbaabdcb846327d9bac9903dbf82f9d73c418ecd7fc8ea86785"
+    "bytes": 42672,
+    "sha256": "2d9f2af00ccaf224ae125ed794cd69218ffd6cea206a36005a8d575f7cae1179"
   },
   "metadataSchema": "Self-written fixture using canonical padded base64 gid, numeric duration and explicit has_lyrics=false; actual target response not captured",
   "limits": {

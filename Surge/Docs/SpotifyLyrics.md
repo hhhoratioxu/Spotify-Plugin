@@ -1,6 +1,6 @@
 # SpotifyLyrics · Surge 6
 
-本地构建版本为 `2026.12.31.1`，更新时间为 2026-12-31 12:30:21（UTC+8）。iPhone、iPad 和 Mac 使用同一个 Surge 6 模块，插件自动选择各平台的规则。远程订阅的版本以模块详情为准。[正式订阅](https://github.com/hhhoratioxu/Spotify-Plugin/releases/latest/download/SpotifyLyrics.sgmodule) · [Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule)
+本地构建版本为 `2026.12.31.2`，更新时间为 2026-12-31 12:54:13（UTC+8）。iPhone、iPad 和 Mac 使用同一个 Surge 6 模块，插件自动选择各平台的规则。远程订阅的版本以模块详情为准。[正式订阅](https://github.com/hhhoratioxu/Spotify-Plugin/releases/latest/download/SpotifyLyrics.sgmodule) · [Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule)
 
 可以继续使用 English (UK)、繁体中文或其他语言。插件保留 Spotify 的语言请求，曲名、艺人名和专辑名按应用原样显示。搜索用的名字只在后台处理，歌词译文语言仍由 `TARGET_LANGUAGE` 决定。
 
@@ -30,7 +30,7 @@
 
 1. 在 Surge 的「模块」中启用 `SpotifyLyrics`，同一台设备只启用一份歌词处理模块。
 2. 使用已安装且信任的 Surge CA 证书并开启 HTTPS 解密。模块仅加入 `spclient.wg.spotify.com` 和 `*-spclient.spotify.com`。
-3. 在 Surge 模块详情中确认版本 `2026.12.31.1`，再重新打开 Spotify 并切换歌曲。无需选择手机版或 Mac 版。
+3. 在 Surge 模块详情中确认版本 `2026.12.31.2`，再重新打开 Spotify 并切换歌曲。无需选择手机版或 Mac 版。
 
 已使用[正式订阅](https://github.com/hhhoratioxu/Spotify-Plugin/releases/latest/download/SpotifyLyrics.sgmodule)的设备可直接更新原模块。使用 [Dev 订阅](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Surge/script/SpotifyLyrics.sgmodule) 时也只更新原模块。两个地址的更新进度可能不同。远程模块的三个运行脚本均指向固定提交，更新时请先确认模块版本号和脚本下载状态。
 
@@ -50,7 +50,8 @@
 | `NETWORK_MODE` | `online` | online 正常补词与翻译；cache-only 仅使用有效缓存，未缓存的歌曲无法补词，未缓存的句子不联网翻译。不影响 Spotify 自身联网。 可选：`online`, `cache-only`。 |
 | `REPLACE_UNSYNCED` | `true` | 开启：官方只有静态歌词时尝试备用同步源；未匹配保留官方原词。关闭：保留官方静态歌词，完全无词时的补词及翻译仍正常。 可选：`true`, `false`。 |
 | `SOURCE_TRANSLATIONS` | `true` | 目标为简体中文时，可复用逐行严格对齐的来源译文。关闭后使用翻译服务。 |
-| `LOOKUP_LOG` | `false` | 开启后，脚本日志和状态面板显示请求阶段、时间和结果。只保留固定状态与 HTTP 状态码，不写入歌名、曲目 ID、歌词、网址或凭据。关闭后刷新面板可清除本地状态。 |
+| `LOOKUP_LOG` | `false` | 临时开启日志和面板记录。显示最近三分钟的阶段、结果与 HTTP 状态码。关闭后刷新面板可清除本地状态。 |
+| `LOOKUP_TRACK` | `all` | 只筛选诊断记录。填入一个 22 位 Spotify 曲目 ID 后，日志和面板只显示该曲的卡片与歌词请求。默认 `all` 包含全部阶段和预加载歌曲。 |
 
 Surge 的模块参数页列出了每个选项的中文用途、默认值和常用填法。在该页编辑一次即可应用至所有脚本。繁体中文使用 `TARGET_LANGUAGE=zh-TW`。[Surge 模块参数表](https://manual.nssurge.com/profile/module.html#parameter-tables)
 
@@ -72,17 +73,19 @@ Surge 的模块参数页列出了每个选项的中文用途、默认值和常�
 
 ## 完全没有歌词时
 
-先在 Surge 的模块详情中确认版本是 `2026.12.31.1`，只启用一份 SpotifyLyrics。检查 `DISCOVER_MISSING=true`、`FALLBACK_PROVIDER=auto` 和 `NETWORK_MODE=online`。
+先在 Surge 的模块详情中确认版本是 `2026.12.31.2`，只启用一份 SpotifyLyrics。检查 `DISCOVER_MISSING=true`、`FALLBACK_PROVIDER=auto` 和 `NETWORK_MODE=online`。
 
 1. 在 iPhone 的「策略 / Policy」页或 Mac 的 Panels 菜单找到 **SpotifyLyrics**，点刷新。确认标题中的版本正确，并查看脚本和 HTTPS 解密开关。这一步只读本机 Surge 功能状态，不会改设置。[Surge 面板](https://manual.nssurge.com/tools/panel.html)
-2. 临时把「补词日志」设为 `true`，完全退出 Spotify 再打开，切到另一首歌后切回目标曲目。三分钟内再次刷新面板，检查「卡片」与「歌词」。需要更多信息时，可在脚本日志中查找 `[SpotifyLyrics]`。
-3. 每种请求只显示最近一次结果。不同阶段可能来自不同的预加载歌曲。看到一条歌词请求不代表目标歌曲也发出了请求。用分享链接中的 22 位曲目编号和最近请求中的编号在本机核对即可，无需发送请求内容。
+2. 临时把「补词日志」设为 `true`。排查单曲时，将「单曲筛选」设为分享链接中 `/track/` 后的 22 位编号，保留大小写，去掉问号和后面的参数。查[《傻笑》](https://open.spotify.com/track/3xq7azfdQ3ESaxBDnioxmS)填 `3xq7azfdQ3ESaxBDnioxmS`。编号 `76fA8sJqN2JGonoyv474Uj` 对应的是[《千里之外》演唱会版](https://open.spotify.com/track/76fA8sJqN2JGonoyv474Uj)。
+3. 完全退出 Spotify 再打开，切到另一首歌后切回目标曲目。三分钟内刷新面板，查看「卡片」与「歌词」。面板显示「仅指定歌曲」时，两项都按路径中的完整曲目编号筛选。其他歌曲照常处理。
+4. 想确认一般流量是否命中插件时，恢复 `LOOKUP_TRACK=all`。这个视图还会列出启动、单曲元数据、批量曲目或播放状态。每个阶段仅保留最近一次结果，不同阶段可能来自不同歌曲。
 
 | 看到的记录 | 说明 |
 | --- | --- |
 | 没有面板或标题版本较旧 | 确认本设备已启用新版模块，且三个脚本都能加载。脚本列表中的名称均以 `SpotifyLyrics-` 开头。 |
 | 脚本或 HTTPS 解密显示「关」 | 对应的全局开关处于关闭状态。两项都开启也不能证明对应域名的请求已成功解密。 |
 | 日志已开但近三分钟没有记录 | 可能只读了客户端缓存，或没有命中脚本。检查 spclient 解密、脚本下载和其他可能先匹配同一请求的模块。[Surge 响应规则](https://manual.nssurge.com/scripting/http-response.html) |
+| 「未见指定歌曲的卡片或歌词请求」 | 这三分钟没有观察到该曲的两个目标路径。核对编号，恢复 `all` 再试。如果只有其他歌曲的请求，不能据此判断目标曲是否有歌词。 |
 | 「仅见请求」 | 还没有看到响应脚本完成。响应可能没有返回、超出正文上限，或由其他脚本处理。 |
 | 「歌词卡片 HTTP 200 已补入入口」或「已有入口」 | 卡片阶段已完成。接着查找「歌词正文请求」。如果没有这条记录，客户端尚未触发补词。 |
 | 「歌词 404 已补词」 | 原请求返回 404，插件生成了补充响应。显示结果仍由 Spotify 决定。 |
@@ -91,14 +94,16 @@ Surge 的模块参数页列出了每个选项的中文用途、默认值和常�
 
 在 Mac 版 Spotify 1.3.14.3042 的隔离测试里，客户端将歌词可用性查询结果视为新鲜的时间为 10 分钟。已缓存的无词结果可能阻止再次请求。查询闲置后 30 分钟回收缓存，与前一个时间值用途不同。这些时间只在这个 Mac 版本上确认。iPhone 的实际行为仍需验证。[桌面检查记录](../../Loon/Development/SpotifyMacMetadata20261114/evidence/desktop-contract-1.3.14.3042.json)
 
-排查结束后关闭日志并刷新一次面板。近三分钟以外的记录在刷新时移除。七个阶段各自只保存最近一条记录，不会不断累积。反馈时只需发送面板状态文字，无需提供完整请求、登录凭据或网络抓包。
+排查结束后关闭日志，将 `LOOKUP_TRACK` 恢复为 `all` 并刷新。你填写的编号保存在 Surge 的模块参数中。诊断记录最多七条，只含版本、时间、阶段状态、HTTP 状态码和筛选设置的校验值。插件不会将曲目编号、歌名、歌词、网址或凭据写入诊断记录。刷新面板时会移除超过三分钟或与当前设置不符的记录。反馈时只需发送面板状态文字。
 
 | Surge 平台 | 歌词正文 | 单曲信息与歌词卡片 | 批量曲目、播放列表及自动续播 | 启动配置与播放状态 |
 | --- | ---: | ---: | ---: | ---: |
 | iPhone / iPad | 64,000 字节 | 64,000 字节 | 98,304 字节 | 32,000 字节 |
 | Mac | 262,144 字节 | 131,072 字节 | 131,072 字节 | 131,072 字节 |
 
-Surge 对解压后的响应应用 `max-size`，超过上限时直接透传。响应脚本使用 WebView。歌词 404 使用支持写入正文的二进制响应脚本，身份匹配成功时才写入补词。请求脚本保留压缩协商，并让播放器状态继续按 Spotify 的缓存策略运行。[Surge 响应脚本](https://manual.nssurge.com/scripting/http-response.html) · [Surge 脚本引擎](https://manual.nssurge.com/scripting/overview.html)
+iOS 的一条请求脚本与四条响应脚本全部使用独立的 WebView 进程。Mac 请求脚本与两端手动刷新的面板使用 JSC，Mac 响应脚本使用 WebView。Surge 的 WebView 最多同时运行三个会话。VPN 进程仍需承担网络及缓冲开销，请勿把单个脚本或模拟器的读数当作整个 VPN 的内存峰值。[Surge 脚本引擎说明](https://manual.nssurge.com/scripting/overview.html#script-engine)
+
+Surge 对解压后的响应应用 `max-size`，超过上限时直接透传。歌词 404 使用支持写入正文的二进制响应脚本，身份匹配成功时才写入补词。请求脚本保留压缩协商，并让播放器状态继续按 Spotify 的缓存策略运行。[Surge 响应脚本](https://manual.nssurge.com/scripting/http-response.html) · [Surge 脚本引擎](https://manual.nssurge.com/scripting/overview.html)
 
 2026-11-30 用 Surge 官方 6.12 配置检查服务核对 iOS 与 Mac 的生效规则，用离线回放验证补词、跨语言艺人、非中文翻译、Mac 双语及超限放行。iPhone 实际播放和整个 Surge VPN 的 40 MB 目标待实机量测。[验证记录](../../evidence/surge6-validation.json)
 

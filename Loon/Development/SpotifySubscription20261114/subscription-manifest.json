@@ -1,16 +1,16 @@
 {
-  "configuration": "2026.12.31.1-dev",
-  "versionDate": "2026-12-31 12:30:21",
+  "configuration": "2026.12.31.2-dev",
+  "versionDate": "2026-12-31 12:54:13",
   "core": "3.2.2",
-  "patch": "surge-iphone-playback-discovery",
+  "patch": "surge-ios-webview-memory",
   "runtimeRepository": "hhhoratioxu/Spotify-Plugin",
-  "runtimeCommit": "ff61de682760f4d94a2e86f07c718f2a10cc33c9",
+  "runtimeCommit": "b377405b6a1a638beed48967b22b47dccc0724d3",
   "baseline": "10049053ce86bd992e3ebb6511ffb28312ba86fb",
   "macSource": "9f7399dda1279689d2436e981a547b1ea45513b3",
   "profile": {
     "path": "Loon/script/SpotifyLyrics.lpx",
     "bytes": 16192,
-    "sha256": "3a69b7496ccc6ef360d32b9f9ff1582595cfa4a73aeb9be651f23a0df46d73c3"
+    "sha256": "f58c0218c18c47db4628bbe7468d88933bf3695b9bb36868e6a582e8fb2064c4"
   },
   "mobileRuntimeChanged": true,
   "iosPeakAcceptance": "unverified",

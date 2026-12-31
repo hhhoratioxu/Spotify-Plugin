@@ -1,0 +1,396 @@
+{
+  "recordedAt": "2026-12-31T05:09:26+00:00",
+  "version": "2026.12.31.2",
+  "runtimeCommit": "b377405b6a1a638beed48967b22b47dccc0724d3",
+  "runtimeHashes": {
+    "SpotifyLyrics.Request.js": "6ae27992e509662b2fb5932e19ce50baf8592e6f9064dc4a7a593249dfe1d2ea",
+    "SpotifyLyrics.Entry.js": "9f9fa4fb5db48a18c4950cc27446b9d0ea9a1056993b2c3ea3f7f56f011caa09",
+    "SpotifyLyrics.js": "5635110874fe82a5b9f3454a2c1ac66a8635cb32449e3486423f0d53863c1093"
+  },
+  "moduleSHA256": "f8e0aea6cec45d8643590d038082c97e162701a31f82ffe2b1030d88687ed88a",
+  "zipSHA256": "0630e73005acd9a6652c079a5bfc5d9afe3149f5ebf5a7c7e2db0b5c2af1cc2f",
+  "configurationChecks": [
+    {
+      "branch": "IOS",
+      "log": false,
+      "local": false,
+      "exitCode": 0,
+      "rules": 5
+    },
+    {
+      "branch": "IOS",
+      "log": false,
+      "local": true,
+      "exitCode": 0,
+      "rules": 5
+    },
+    {
+      "branch": "MACOS",
+      "log": false,
+      "local": false,
+      "exitCode": 0,
+      "rules": 3
+    },
+    {
+      "branch": "MACOS",
+      "log": false,
+      "local": true,
+      "exitCode": 0,
+      "rules": 3
+    },
+    {
+      "branch": "IOS",
+      "log": true,
+      "local": false,
+      "exitCode": 0,
+      "rules": 5
+    },
+    {
+      "branch": "IOS",
+      "log": true,
+      "local": true,
+      "exitCode": 0,
+      "rules": 5
+    },
+    {
+      "branch": "MACOS",
+      "log": true,
+      "local": false,
+      "exitCode": 0,
+      "rules": 3
+    },
+    {
+      "branch": "MACOS",
+      "log": true,
+      "local": true,
+      "exitCode": 0,
+      "rules": 3
+    }
+  ],
+  "offlineHosts": [
+    {
+      "platform": "iOS 27.3 Simulator (iPhone 16) arm64",
+      "build": "24C5037i"
+    },
+    {
+      "platform": "iOS 27.2 Simulator (iPhone 16) arm64",
+      "build": "24B8117"
+    },
+    {
+      "platform": "macOS Surge CLI WebView (simulated iOS globals)",
+      "build": "6.13.1"
+    }
+  ],
+  "offlineScope": "The same twelve cases ran on each host. Local WKWebView on isolated Simulator devices and a separate Surge CLI script evaluation. HTTP replies and all lyric text were controlled fixtures. Verified native passthrough, HTTP 403, empty HTTP 404, caching and decoded timestamps. Cases marked filtered included another song request.",
+  "cases": [
+    {
+      "cached": true,
+      "native": true,
+      "filtered": false,
+      "calls": 2,
+      "mode": "single",
+      "backup": false,
+      "format": "proto",
+      "denied": true,
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "card": 129,
+      "language": "en-GB",
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "calls": 3,
+      "filtered": true,
+      "native": true,
+      "mode": "wire",
+      "backup": true,
+      "language": "en-GB",
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "format": "proto",
+      "card": 129,
+      "denied": true,
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "native": true,
+      "calls": 2,
+      "filtered": true,
+      "mode": "typed",
+      "backup": false,
+      "format": "json",
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "language": "en-GB",
+      "card": 129,
+      "denied": true,
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "native": true,
+      "filtered": false,
+      "calls": 3,
+      "mode": "single",
+      "backup": true,
+      "format": "proto",
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "language": "zh-TW",
+      "card": 129,
+      "denied": true,
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "calls": 3,
+      "native": true,
+      "filtered": true,
+      "mode": "wire",
+      "card": 129,
+      "backup": true,
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "denied": true,
+      "language": "zh-TW",
+      "format": "proto",
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "calls": 3,
+      "native": true,
+      "filtered": true,
+      "mode": "typed",
+      "backup": true,
+      "format": "json",
+      "denied": true,
+      "language": "zh-TW",
+      "card": 129,
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "native": true,
+      "filtered": false,
+      "calls": 2,
+      "mode": "single",
+      "backup": false,
+      "language": "en-GB",
+      "format": "proto",
+      "denied": true,
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "card": 129,
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "native": true,
+      "filtered": true,
+      "calls": 3,
+      "mode": "wire",
+      "card": 129,
+      "format": "proto",
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "denied": true,
+      "backup": true,
+      "language": "en-GB",
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "native": true,
+      "calls": 2,
+      "filtered": true,
+      "mode": "typed",
+      "backup": false,
+      "format": "json",
+      "language": "en-GB",
+      "denied": true,
+      "card": 129,
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "calls": 3,
+      "native": true,
+      "filtered": false,
+      "mode": "single",
+      "card": 129,
+      "format": "proto",
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "denied": true,
+      "language": "zh-TW",
+      "backup": true,
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "native": true,
+      "filtered": true,
+      "calls": 3,
+      "mode": "wire",
+      "card": 129,
+      "backup": true,
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "language": "zh-TW",
+      "format": "proto",
+      "denied": true,
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    },
+    {
+      "cached": true,
+      "calls": 3,
+      "filtered": true,
+      "native": true,
+      "mode": "typed",
+      "card": 129,
+      "format": "json",
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "language": "zh-TW",
+      "denied": true,
+      "backup": true,
+      "status": 200,
+      "startsMs": [
+        1000,
+        4000
+      ]
+    }
+  ],
+  "catalogScope": "Real Surge CLI WebView evaluation on macOS using anonymous public catalog metadata. Only metadata endpoints allowlisted. All lyric text and Spotify lyric errors were synthetic. Not a playback or entitlement test. No live client profile change.",
+  "catalog": [
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "simulatedPlatform": "iOS",
+      "metadataLanguage": "en-GB",
+      "mode": "direct",
+      "simulateQQUnavailable": false,
+      "matchedProvider": "QQ",
+      "publicCatalogId": "0011wZyw0QhSI7",
+      "status": 200,
+      "elapsedMs": 1998
+    },
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "simulatedPlatform": "iOS",
+      "metadataLanguage": "zh-TW",
+      "mode": "batch",
+      "simulateQQUnavailable": true,
+      "matchedProvider": "NetEase",
+      "publicCatalogId": "185733",
+      "status": 200,
+      "elapsedMs": 473
+    },
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "simulatedPlatform": "iOS",
+      "metadataLanguage": "en-GB",
+      "mode": "cold",
+      "simulateQQUnavailable": false,
+      "matchedProvider": "NetEase",
+      "publicCatalogId": "185733",
+      "status": 200,
+      "elapsedMs": 2225
+    },
+    {
+      "track": "76fA8sJqN2JGonoyv474Uj",
+      "simulatedPlatform": "macOS",
+      "metadataLanguage": "en-GB",
+      "mode": "direct",
+      "simulateQQUnavailable": false,
+      "matchedProvider": "QQ",
+      "publicCatalogId": "0011wZyw0QhSI7",
+      "status": 200,
+      "elapsedMs": 864
+    },
+    {
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "simulatedPlatform": "iOS",
+      "metadataLanguage": "en-GB",
+      "mode": "direct",
+      "simulateQQUnavailable": false,
+      "matchedProvider": "QQ",
+      "publicCatalogId": "003t0fFq4JbjaR",
+      "status": 200,
+      "elapsedMs": 1666
+    },
+    {
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "simulatedPlatform": "iOS",
+      "metadataLanguage": "zh-TW",
+      "mode": "batch",
+      "simulateQQUnavailable": true,
+      "matchedProvider": "NetEase",
+      "publicCatalogId": "25653003",
+      "status": 200,
+      "elapsedMs": 245
+    },
+    {
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "simulatedPlatform": "iOS",
+      "metadataLanguage": "en-GB",
+      "mode": "cold",
+      "simulateQQUnavailable": false,
+      "matchedProvider": "QQ",
+      "publicCatalogId": "003t0fFq4JbjaR",
+      "status": 200,
+      "elapsedMs": 1967
+    },
+    {
+      "track": "3xq7azfdQ3ESaxBDnioxmS",
+      "simulatedPlatform": "macOS",
+      "metadataLanguage": "en-GB",
+      "mode": "direct",
+      "simulateQQUnavailable": false,
+      "matchedProvider": "QQ",
+      "publicCatalogId": "003t0fFq4JbjaR",
+      "status": 200,
+      "elapsedMs": 1891
+    }
+  ],
+  "clientUI": "Unverified on Spotify for iOS and macOS",
+  "iPhoneVPN": "Unverified"
+}

@@ -6,21 +6,21 @@
   "files": [
     {
       "kind": "body",
-      "path": "runtime/SpotifyLyrics.MetadataObserve.body.a79b7504925d88eb.js",
-      "bytes": 17302,
-      "sha256": "a79b7504925d88eb418d3b98135756a958059aee3d00392c88757e53218f5e85"
+      "path": "runtime/SpotifyLyrics.MetadataObserve.body.a114c837105c817f.js",
+      "bytes": 17756,
+      "sha256": "a114c837105c817f75c86df19062485ee3ab1511fe757f2daf45fa174beec209"
     },
     {
       "kind": "header",
-      "path": "runtime/SpotifyLyrics.MetadataObserve.header.5cd3124e2e3731ae.js",
-      "bytes": 17303,
-      "sha256": "5cd3124e2e3731ae0fa51758c778d09d37e39b205956bcdadd57dd198bf2f96f"
+      "path": "runtime/SpotifyLyrics.MetadataObserve.header.1afa0979fc1fb8ad.js",
+      "bytes": 17757,
+      "sha256": "1afa0979fc1fb8adc8661ba3bb575ae233004f36d39956e966fa1cca6eb507cf"
     },
     {
       "kind": "profile",
       "path": "MetadataObserveMac.lpx",
       "bytes": 1991,
-      "sha256": "16bfc7d4259994359ad7f2688d32e266cbe4ff57b8286509b7df8f79c7d06e50"
+      "sha256": "62f4e5705c0407cbbe54aeb2a66c24887c8f476e3734de4ae113cf5a30cdf38e"
     }
   ],
   "requestScripts": 0,

@@ -1,0 +1,517 @@
+{
+  "recordedAt": "2026-12-31T05:09:26+00:00",
+  "version": "2026.12.31.2",
+  "runnerSHA256": "e62f3bd8bf926b548c2d2b7b51a77de3488b161fb5771011373fe3103a82d47c",
+  "runtimeHashes": {
+    "SpotifyLyrics.Request.js": "6ae27992e509662b2fb5932e19ce50baf8592e6f9064dc4a7a593249dfe1d2ea",
+    "SpotifyLyrics.Entry.js": "9f9fa4fb5db48a18c4950cc27446b9d0ea9a1056993b2c3ea3f7f56f011caa09",
+    "SpotifyLyrics.js": "5635110874fe82a5b9f3454a2c1ac66a8635cb32449e3486423f0d53863c1093"
+  },
+  "scope": "Peak physical footprint in bytes of a standalone JavaScriptCore process using the iOS branch, isolated JS contexts and local fixture transport. The counts are synthetic contexts, not a measurement of Surge sessions. Excludes WebView, network buffers, the VPN process and physical devices.",
+  "entry": "Synthetic iOS entry payloads. Contexts are evaluated sequentially and retained or released as noted. No proxy host, network or real iPhone memory measurement.",
+  "playback": "Synthetic iOS branch, request and entry scripts plus the lyric script in each context. QQ 503, successful NetEase search, 80 authored test rows, unavailable artwork. Separate sequential, duplicate and distinct 404 bursts. The distinct tests enable logging. Excludes actual WebView, VPN host, iPhone, UI and network.",
+  "reading": "For each context count, max covers every scenario measured, including release-completed runs. Detail is the peak for each selected case, retaining contexts for counts above one. Single-context playback includes 40-song sequences. No averaging or baseline subtraction.",
+  "limits": "Surge documents at most three concurrent WebView sessions and two JSC sessions. These synthetic JSC loads do not have the same process layout. Four and eight intentionally exceed both limits.",
+  "physicalIPhoneVPNPeakBytes": null,
+  "targetBytes": 40000000,
+  "physicalDeviceResult": "unverified",
+  "reproduce": [
+    "node tools/compile-runtime.mjs",
+    "node tools/surge-simulator.mjs 27.3 --memory",
+    "node tools/surge-simulator.mjs 27.2 --memory",
+    "node tools/surge-entry-memory.mjs",
+    "node tools/surge-playback-memory.mjs --staged"
+  ],
+  "runs": [
+    {
+      "label": "Prior build on iOS 27.3",
+      "platform": "iOS 27.3 Simulator (iPhone 16) JavaScriptCore arm64",
+      "entryRecorded": "2026-12-31T04:39:53.416Z",
+      "playbackRecorded": "2026-12-31T04:40:01.978Z",
+      "runtimeCommit": "ff61de682760f4d94a2e86f07c718f2a10cc33c9",
+      "entry": {
+        "cases": 48,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 21891304,
+            "scenario": "one-hundred-tracks",
+            "releaseCompleted": false
+          },
+          "4": {
+            "max": 36260096,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "8": {
+            "max": 57231640,
+            "scenario": "one-hundred-tracks",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "one-hundred-tracks": {
+            "1": 21891304,
+            "4": 36079872,
+            "8": 57231640
+          },
+          "json-batch-dense": {
+            "1": 21760232,
+            "4": 36260096,
+            "8": 55200024
+          },
+          "playlist-300-tracks": {
+            "1": 14436584,
+            "4": 22382848,
+            "8": 32491776
+          }
+        }
+      },
+      "playback": {
+        "cases": 16,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 19859688,
+            "scenario": "switch",
+            "releaseCompleted": true
+          },
+          "2": {
+            "max": 22628608,
+            "scenario": "different",
+            "releaseCompleted": true
+          },
+          "8": {
+            "max": 44681472,
+            "scenario": "different",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "switch": {
+            "1": 19859688
+          },
+          "warm": {
+            "1": 18319616
+          },
+          "different": {
+            "8": 44681472
+          },
+          "duplicates": {
+            "8": 39897344
+          }
+        }
+      }
+    },
+    {
+      "label": "iOS 27.3 A",
+      "platform": "iOS 27.3 Simulator (iPhone 16) JavaScriptCore arm64",
+      "entryRecorded": "2026-12-31T05:02:11.307Z",
+      "playbackRecorded": "2026-12-31T05:02:21.619Z",
+      "runtimeCommit": "b377405b6a1a638beed48967b22b47dccc0724d3",
+      "entry": {
+        "cases": 72,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 19319016,
+            "scenario": "one-hundred-tracks",
+            "releaseCompleted": false
+          },
+          "2": {
+            "max": 24152320,
+            "scenario": "json-batch-100",
+            "releaseCompleted": false
+          },
+          "3": {
+            "max": 27805928,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "4": {
+            "max": 32360704,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "8": {
+            "max": 51775744,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "one-hundred-tracks": {
+            "1": 19319016,
+            "2": 24053992,
+            "3": 27281664,
+            "4": 31738088,
+            "8": 48695552
+          },
+          "json-batch-dense": {
+            "1": 18450664,
+            "2": 22907136,
+            "3": 27805928,
+            "4": 32360704,
+            "8": 51775744
+          },
+          "playlist-300-tracks": {
+            "1": 14371072,
+            "2": 17025280,
+            "3": 19712256,
+            "4": 22235368,
+            "8": 32442600
+          }
+        }
+      },
+      "playback": {
+        "cases": 24,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 20039936,
+            "scenario": "switch",
+            "releaseCompleted": true
+          },
+          "2": {
+            "max": 21907712,
+            "scenario": "different",
+            "releaseCompleted": false
+          },
+          "3": {
+            "max": 25692416,
+            "scenario": "different",
+            "releaseCompleted": false
+          },
+          "8": {
+            "max": 44304640,
+            "scenario": "different",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "switch": {
+            "1": 20039936
+          },
+          "warm": {
+            "1": 18614528
+          },
+          "different": {
+            "2": 21907712,
+            "3": 25692416,
+            "8": 44304640
+          },
+          "duplicates": {
+            "2": 19777768,
+            "3": 23267584,
+            "8": 39913728
+          }
+        }
+      }
+    },
+    {
+      "label": "iOS 27.3 B",
+      "platform": "iOS 27.3 Simulator (iPhone 16) JavaScriptCore arm64",
+      "entryRecorded": "2026-12-31T05:05:01.687Z",
+      "playbackRecorded": "2026-12-31T05:05:13.901Z",
+      "runtimeCommit": "b377405b6a1a638beed48967b22b47dccc0724d3",
+      "entry": {
+        "cases": 72,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 19941608,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "2": {
+            "max": 24234240,
+            "scenario": "one-hundred-tracks",
+            "releaseCompleted": false
+          },
+          "3": {
+            "max": 30066920,
+            "scenario": "one-hundred-tracks",
+            "releaseCompleted": false
+          },
+          "4": {
+            "max": 34162944,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "8": {
+            "max": 51480856,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "one-hundred-tracks": {
+            "1": 17680616,
+            "2": 24234240,
+            "3": 30066920,
+            "4": 33147136,
+            "8": 50022680
+          },
+          "json-batch-dense": {
+            "1": 19941608,
+            "2": 23546088,
+            "3": 29772008,
+            "4": 34162944,
+            "8": 51480856
+          },
+          "playlist-300-tracks": {
+            "1": 14092520,
+            "2": 17238272,
+            "3": 19892480,
+            "4": 22333696,
+            "8": 33294568
+          }
+        }
+      },
+      "playback": {
+        "cases": 24,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 19876072,
+            "scenario": "switch",
+            "releaseCompleted": true
+          },
+          "2": {
+            "max": 21973248,
+            "scenario": "different",
+            "releaseCompleted": false
+          },
+          "3": {
+            "max": 26544384,
+            "scenario": "different",
+            "releaseCompleted": false
+          },
+          "8": {
+            "max": 44140800,
+            "scenario": "different",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "switch": {
+            "1": 19876072
+          },
+          "warm": {
+            "1": 17828096
+          },
+          "different": {
+            "2": 21973248,
+            "3": 26544384,
+            "8": 44140800
+          },
+          "duplicates": {
+            "2": 19679488,
+            "3": 24037608,
+            "8": 40601856
+          }
+        }
+      }
+    },
+    {
+      "label": "iOS 27.2",
+      "platform": "iOS 27.2 Simulator (iPhone 16) JavaScriptCore arm64",
+      "entryRecorded": "2026-12-31T05:08:36.080Z",
+      "playbackRecorded": "2026-12-31T05:08:49.446Z",
+      "runtimeCommit": "b377405b6a1a638beed48967b22b47dccc0724d3",
+      "entry": {
+        "cases": 72,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 19155104,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "2": {
+            "max": 24529080,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "3": {
+            "max": 30197944,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "4": {
+            "max": 33982648,
+            "scenario": "json-batch-100",
+            "releaseCompleted": false
+          },
+          "8": {
+            "max": 52283600,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "one-hundred-tracks": {
+            "1": 18286776,
+            "2": 23627960,
+            "3": 28313784,
+            "4": 31803576,
+            "8": 49219768
+          },
+          "json-batch-dense": {
+            "1": 19155104,
+            "2": 24529080,
+            "3": 30197944,
+            "4": 32966840,
+            "8": 52283600
+          },
+          "playlist-300-tracks": {
+            "1": 13961400,
+            "2": 16713912,
+            "3": 19400888,
+            "4": 23234744,
+            "8": 32475296
+          }
+        }
+      },
+      "playback": {
+        "cases": 24,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 20416696,
+            "scenario": "switch",
+            "releaseCompleted": true
+          },
+          "2": {
+            "max": 21678240,
+            "scenario": "different",
+            "releaseCompleted": false
+          },
+          "3": {
+            "max": 26003640,
+            "scenario": "different",
+            "releaseCompleted": false
+          },
+          "8": {
+            "max": 44501152,
+            "scenario": "different",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "switch": {
+            "1": 20416696
+          },
+          "warm": {
+            "1": 18221240
+          },
+          "different": {
+            "2": 21678240,
+            "3": 26003640,
+            "8": 44501152
+          },
+          "duplicates": {
+            "2": 19630264,
+            "3": 23087288,
+            "8": 40323256
+          }
+        }
+      }
+    },
+    {
+      "label": "macOS",
+      "platform": "macOS JavaScriptCore arm64",
+      "entryRecorded": "2026-12-31T05:04:42.597Z",
+      "playbackRecorded": "2026-12-31T05:04:47.959Z",
+      "runtimeCommit": "b377405b6a1a638beed48967b22b47dccc0724d3",
+      "entry": {
+        "cases": 72,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 8258016,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "2": {
+            "max": 9781776,
+            "scenario": "one-hundred-tracks",
+            "releaseCompleted": false
+          },
+          "3": {
+            "max": 11993592,
+            "scenario": "json-batch-dense",
+            "releaseCompleted": false
+          },
+          "4": {
+            "max": 14057976,
+            "scenario": "json-batch-100",
+            "releaseCompleted": false
+          },
+          "8": {
+            "max": 23560672,
+            "scenario": "autoplay-300-tracks-log-on",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "one-hundred-tracks": {
+            "1": 8176096,
+            "2": 9781776,
+            "3": 10994168,
+            "4": 12370448,
+            "8": 22675984
+          },
+          "json-batch-dense": {
+            "1": 8258016,
+            "2": 9044472,
+            "3": 11993592,
+            "4": 13779448,
+            "8": 21840376
+          },
+          "playlist-300-tracks": {
+            "1": 6668768,
+            "2": 9077216,
+            "3": 11256312,
+            "4": 13566432,
+            "8": 22512144
+          }
+        }
+      },
+      "playback": {
+        "cases": 24,
+        "peakFootprintBytes": {
+          "1": {
+            "max": 10682896,
+            "scenario": "switch",
+            "releaseCompleted": true
+          },
+          "2": {
+            "max": 13582864,
+            "scenario": "different",
+            "releaseCompleted": true
+          },
+          "3": {
+            "max": 16466472,
+            "scenario": "different",
+            "releaseCompleted": false
+          },
+          "8": {
+            "max": 31343144,
+            "scenario": "different",
+            "releaseCompleted": false
+          }
+        },
+        "detail": {
+          "switch": {
+            "1": 10682896
+          },
+          "warm": {
+            "1": 9896488
+          },
+          "different": {
+            "2": 13517328,
+            "3": 16466472,
+            "8": 31343144
+          },
+          "duplicates": {
+            "2": 12435984,
+            "3": 14877224,
+            "8": 28672552
+          }
+        }
+      }
+    }
+  ]
+}
