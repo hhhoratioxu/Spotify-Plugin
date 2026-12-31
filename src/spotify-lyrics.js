@@ -25,7 +25,7 @@ const EXTENDED_URL = new RegExp("^https://(" + HOST + ")(?::443)?/extended-metad
 const SCROLL_URL = new RegExp("^https://(" + HOST + ")(?::443)?/scrollsita/v1/scroll/spotify(?::|%3[aA])track(?::|%3[aA])([0-9A-Za-z]{22})/?(?:\\?.*)?$");
 const LANGUAGES = ["zh-CN", "zh-TW", "en", "ja", "ko", "fr", "de", "es", "pt", "it", "ru", "ar", "hi", "id", "vi", "th", "tr", "nl", "pl", "sv", "uk", "he", "fa", "ms", "el"];
 const SOURCES = { lrclib: "LRCLIB", qq: "QQ 音乐", netease: "网易云音乐", kugou: "酷狗音乐", kuwo: "酷我音乐", lyricsovh: "lyrics.ovh" };
-const SOURCE_REVISION = 14;
+const SOURCE_REVISION = 15;
 const SOURCE_REQUEST_LIMIT = 12;
 const SOURCE_BYTE_LIMIT = 256 * 1024;
 const NEW_SOURCE_LIMIT = 96 * 1024;
@@ -548,15 +548,24 @@ async function fallbackPalette(ctx, id, state) {
   return result;
 }
 function parseMetadata(bytes, hex, identityOnly = false) {
-  let gid, title = "", album = "", rawDuration, flag, invalidFlag = false;
+  let gid, title = "", album = "", albumPresent = false, rawDuration, flag, invalidFlag = false;
   let isrc = "", conflictingISRC = false;
   const artists = [];
   function name(a,b) { let value = ""; scanFields(bytes.subarray(a,b),(n,w,s,e) => { if (n === 2 && w === 2) value = text(bytes.subarray(a+s,a+e)); }); return value; }
   scanFields(bytes,(n,w,a,b,value) => {
-    if (n === 1 && w === 2) gid = bytes.subarray(a,b);
+    if (n === 1) {
+      if (gid || w!==2 || b-a!==16) throw new Error("metadata-id");
+      gid=bytes.subarray(a,b);
+    }
     else if (n === 2 && w === 2) title = text(bytes.subarray(a,b));
-    else if (n === 3 && w === 2) album = name(a,b);
-    else if (n === 4 && w === 2) artists.push(name(a,b));
+    else if (n === 3) {
+      if (w!==2 || albumPresent) throw new Error("metadata-album");
+      albumPresent=true;album=name(a,b);
+    }
+    else if (n === 4) {
+      if (w!==2 || artists.length>=32) throw new Error("metadata-artist");
+      artists.push(name(a,b));
+    }
     else if (n === 7 && w === 0) rawDuration = value;
     else if (n === 10 && w === 2 && b - a <= 64) {
       // Use the public recording identifier, never a release or artist ID.
@@ -581,7 +590,11 @@ function parseMetadata(bytes, hex, identityOnly = false) {
   const meta = { id: hexBase62(hex), title, album, artists,
     duration: Number.isSafeInteger(rawDuration) ? (rawDuration % 2 ? -(rawDuration + 1) / 2 : rawDuration / 2) / 1000 : 0 };
   if (isrc && !conflictingISRC) meta.isrc = isrc;
-  if (!clean(meta.title) || !clean(meta.album) || !meta.artists.length || meta.artists.some(a => !clean(a)) || meta.duration <= 0 || meta.duration > 86400) throw new Error("metadata-incomplete");
+  // Album is optional in TRACK_V4. A missing album uses the strict, unique
+  // recording search already used for Spotify embed metadata. An explicitly
+  // malformed album, missing credit or missing duration still rejects the row.
+  if (!clean(meta.title) || meta.title.length>1024 || albumPresent && !clean(meta.album) || meta.album.length>1024 ||
+      !meta.artists.length || meta.artists.some(a => !clean(a) || a.length>256) || meta.duration <= 0 || meta.duration > 86400) throw new Error("metadata-incomplete");
   if (invalidFlag || flag !== undefined && flag !== 0 && flag !== 1) throw new Error("metadata-lyrics-flag");
   // spotify.metadata.Track is proto2: an omitted optional bool is false.
   // Native no-lyrics tracks can omit this field entirely instead of sending 0.
@@ -598,22 +611,51 @@ function catalogISRC(value) {
 // Only the documented TRACK_V4 Any payload is parsed. Other extensions remain
 // opaque, including audio/playability/account data and all unknown wire fields.
 function extendedTracks(bytes) {
-  const root = fields(bytes), records = [];
-  for (const group of root.filter(f => f.number === 2 && f.wire === 2)) {
-    const groupFields = fields(group.payload);
+  // Keep runs of opaque fields as range views. Non-track groups, artwork,
+  // audio descriptors, etc. must never expand to a forest of field objects.
+  // Field zero here is only a marker for an unchanged byte span, never emitted.
+  function parts(body,types,repeated=0,max=0) {
+    let seen=0,count=0,offset=0;
+    const result=[];
+    function opaque(end) { if (offset<end) result.push({number:0,raw:body.subarray(offset,end)}); }
+    scanFields(body,(number,wire,a,b,value,start,end)=>{
+      if (!Object.hasOwn(types,number)) return;
+      if (wire!==types[number] || (number===repeated ? ++count>max : seen & (1<<number))) throw new Error("extended-envelope");
+      seen|=1<<number;
+      opaque(start);
+      result.push({number,wire,value,payload:wire===2?body.subarray(a,b):undefined,raw:body.subarray(start,end)});
+      offset=end;
+    });
+    opaque(body.length);
+    return result;
+  }
+  function accepted(header) {
+    if (!header) return true;
+    if (header.payload.length>2048) return false;
+    const status=last(parts(header.payload,{1:0}),1,0);
+    return !status || status.value===0 || status.value===200;
+  }
+  const root = parts(bytes,{2:2},2,128), records = [];
+  for (const group of root) {
+    if (group.number!==2) continue;
+    let kind;
+    scanFields(group.payload,(n,w,a,b,value)=>{ if(n===2 && w===0) kind=value; });
+    if (kind!==10) continue;
+    const groupFields = parts(group.payload,{1:2,2:0,3:2},3,128);
     if (last(groupFields, 2, 0)?.value !== 10) continue;
     const groupHeader = last(groupFields, 1, 2);
-    if (groupHeader && ![0, 200].includes(last(fields(groupHeader.payload), 1, 0)?.value ?? 0)) continue;
-    for (const entity of groupFields.filter(f => f.number === 3 && f.wire === 2)) {
-      const entityFields = fields(entity.payload), uri = word(entityFields, 2);
-      const id = /^spotify:track:([0-9A-Za-z]{22})$/.exec(uri)?.[1];
-      const entityHeader = last(entityFields, 1, 2);
-      if (!id || (entityHeader && ![0, 200].includes(last(fields(entityHeader.payload), 1, 0)?.value ?? 0))) continue;
-      const any = last(entityFields, 3, 2); if (!any) continue;
-      const anyFields = fields(any.payload), type = word(anyFields, 1), payload = last(anyFields, 2, 2);
-      if (!/(?:^|\/)spotify\.metadata\.Track$/.test(type) || !payload) continue;
+    if (!accepted(groupHeader)) continue;
+    for (const entity of groupFields) {
+      if (entity.number!==3) continue;
       // A corrupt individual track cannot prevent other tracks being cached.
       try {
+        const entityFields=parts(entity.payload,{1:2,2:2,3:2});
+        if (!accepted(last(entityFields,1,2)) || last(entityFields,2,2)?.payload.length!==36) continue;
+        const id=/^spotify:track:([0-9A-Za-z]{22})$/.exec(word(entityFields,2))?.[1];
+        const any=last(entityFields,3,2);
+        if (!id || !any) continue;
+        const anyFields=parts(any.payload,{1:2,2:2}),payload=last(anyFields,2,2);
+        if (!payload || last(anyFields,1,2)?.payload.length>256 || !/(?:^|\/)spotify\.metadata\.Track$/.test(word(anyFields,1))) continue;
         const parsed = parseMetadata(payload.payload, base62Hex(id));
         records.push(Object.assign(parsed,{ group, groupFields, entity, entityFields, anyFields }));
         if (records.length > 100) throw new Error("extended-track-limit");
@@ -624,27 +666,28 @@ function extendedTracks(bytes) {
     writeFlags(selected) {
       const entities = new Map(), groups = new Map();
       for (const record of selected) {
-        const track = replaceField(record.fs, 18, numberField(18, 1));
+        const payload=last(record.anyFields,2,2).payload;
+        // Singular protobuf scalars use the final value. replaceField writes
+        // the new flag once even if a sender repeated the scalar.
+        const track = replaceField(parts(payload,{18:0},18,64),18,numberField(18,1));
         const any = replaceField(record.anyFields, 2, dataField(2, track));
-        let value = replaceField(record.entityFields, 3, dataField(3, any));
-        const header = last(record.entityFields, 1, 2);
-        if (header) {
-          let h = replaceField(fields(header.payload), 2, null); // Discard the old entity ETag.
-          h = replaceField(fields(h), 4, numberField(4, 300));
-          h = replaceField(fields(h), 5, numberField(5, 0));
-          value = replaceField(fields(value), 1, dataField(1, h));
-        }
+        // Rebuild the wrapper just once. Keep untouched fields as views,
+        // including entity locale, provider status and unknown extensions.
+        const value = join(record.entityFields.map(field=>{
+          if (field.number===3) return dataField(3,any);
+          if (field.number!==1) return field.raw;
+          const h=parts(field.payload,{2:2,4:0,5:0});
+          return dataField(1,join([...h.filter(f=>!f.number).map(f=>f.raw),numberField(4,300),numberField(5,0)]));
+        }));
         entities.set(record.entity, dataField(3, value)); groups.set(record.group, record.groupFields);
       }
       const replacements = new Map();
       for (const [group, fs] of groups) {
-        let value = join(fs.map(f => entities.get(f) || f.raw));
-        const header = last(fs, 1, 2);
-        if (header) {
-          let h = replaceField(fields(header.payload), 2, numberField(2, 300));
-          h = replaceField(fields(h), 3, numberField(3, 0));
-          value = replaceField(fields(value), 1, dataField(1, h));
-        }
+        const value = join(fs.map(field=>{
+          if (field.number!==1) return entities.get(field) || field.raw;
+          const h=parts(field.payload,{2:0,3:0});
+          return dataField(1,join([...h.filter(f=>!f.number).map(f=>f.raw),numberField(2,300),numberField(3,0)]));
+        }));
         replacements.set(group, dataField(2, value));
       }
       return join(root.map(f => replacements.get(f) || f.raw));
@@ -691,32 +734,141 @@ function extendedIdentity(bytes, id) {
   });
   return found;
 }
-function scrollDocument(bytes, contentType, id) {
+function scrollDocument(bytes, contentType, id, scanJSON) {
   const uri = "spotify:track:" + id;
-  if (/json/i.test(contentType) || bytes[0] === 123) {
-    const obj = JSON.parse(text(bytes)), sections = obj?.structure?.sections;
-    if (!Array.isArray(sections) || sections.length > 100 || sections.some(s => !goodObject(s))) throw new Error("scroll-shape");
-    return { format: "json", hasLyrics: sections.some(s => Object.hasOwn(s, "lyrics")),
+  const error = () => { throw new Error("scroll-shape"); };
+  const keep = format => ({format,hasLyrics:true});
+  let first=0;
+  while (first<bytes.length && [9,10,13,32].includes(bytes[first])) first++;
+  if (/json/i.test(contentType) || (!contentType || /octet-stream/i.test(contentType)) && bytes[first]===123) {
+    const input = text(bytes);
+    const {doc:obj,members} = scanJSON ? scanJSON(input) : {doc:JSON.parse(input)};
+    const structure = obj?.structure;
+    const restricted=o=>["error","errors","restriction","restrictions","contentAccessStatus","content_access_status","showUpsell","show_upsell"].some(k=>Object.hasOwn(o,k));
+    if (!goodObject(structure) || restricted(obj) || restricted(structure)) error();
+    const sections = structure.sections ?? [];
+    if (!Array.isArray(sections) || sections.length > 100 || sections.some(s => !goodObject(s))) error();
+    // A default-valued repeated field may be absent. Do not interpret an
+    // unrelated future container as an empty list.
+    if (!Object.hasOwn(structure,"sections") && Object.keys(structure).length) error();
+    let slot = -1, snake = false;
+    for (let i=0;i<sections.length;i++) {
+      const row=sections[i], lyric=row.lyrics;
+      if (restricted(row)) error();
+      for (const ref of [row.credits?.entityUri,row.credits?.entity_uri]) {
+        if (ref!=null && ref!=="" && ref!==uri) error();
+      }
+      if (Object.hasOwn(row,"section_info")) snake=true;
+      if (!Object.hasOwn(row,"lyrics")) continue;
+      const keys=Object.keys(row);
+      if (keys.some(k=>!["lyrics","sectionInfo","section_info"].includes(k))) {
+        if (lyric === null) continue; // a different card with null oneof fields
+        return keep("json");
+      }
+      if (slot>=0 || keys.length>2) error();
+      const info=row.sectionInfo ?? row.section_info;
+      if (info!=null && (!goodObject(info) || Object.keys(info).length>1 ||
+        Object.keys(info).some(k=>!["sectionId","section_id"].includes(k) || info[k]!==LYRICS_SECTION))) return keep("json");
+      if (lyric!=null && (!goodObject(lyric) || Object.keys(lyric).length>1 ||
+        Object.keys(lyric).some(k=>!["entityUri","entity_uri"].includes(k) || lyric[k]!==""))) return keep("json");
+      if (lyric && Object.hasOwn(lyric,"entity_uri")) snake=true;
+      slot=i;
+    }
+    if (slot<0 && sections.length>=100) error();
+    return { format:"json", hasLyrics:false,
       add() {
-        sections.unshift({ lyrics: { entityUri: uri }, sectionInfo: { sectionId: LYRICS_SECTION } });
-        return utf8(JSON.stringify(obj));
+        const card=snake ? {lyrics:{entity_uri:uri},section_info:{section_id:LYRICS_SECTION}} :
+          {lyrics:{entityUri:uri},sectionInfo:{sectionId:LYRICS_SECTION}};
+        if (!members) {
+          if (slot<0) sections.unshift(card); else sections[slot]=card;
+          structure.sections=sections;
+          return utf8(JSON.stringify(obj));
+        }
+        // Surge's bounded scanner rejects duplicate keys. Edit only the
+        // target tokens so future fields and 64-bit IDs retain their bytes.
+        const [start,end]=members.structure;
+        const range=scanJSON(input.slice(start,end)).members.sections;
+        const value=JSON.stringify(card);
+        const splice=(a,b,v)=>utf8(input.slice(0,a)+v+input.slice(b));
+        if (!range) return splice(start+1,start+1,'"sections":['+value+']');
+        const begin=start+range[0], limit=start+range[1];
+        if (structure.sections===null) return splice(begin,limit,'['+value+']');
+        if (slot<0) return splice(begin+1,begin+1,value+(sections.length?',':''));
+        // The complete JSON has already been validated. Only locate the
+        // selected array object, ignoring braces inside quoted strings.
+        let depth=0, index=-1, from=0, quoted=false;
+        for (let at=begin+1;at<limit;at++) {
+          const c=input.charCodeAt(at);
+          if (quoted && c===92) { at++; continue; }
+          if (c===34) { quoted=!quoted; continue; }
+          if (quoted) continue;
+          if (c===123 && depth++===0) { index++; from=at; }
+          if (c===125 && --depth===0 && index===slot) return splice(from,at+1,value);
+        }
+        error();
       } };
   }
-  if (!/protobuf|octet-stream/i.test(contentType)) throw new Error("scroll-format");
-  const root = fields(bytes), structures = root.filter(f => f.number === 1);
-  if (structures.length !== 1 || structures[0].wire !== 2) throw new Error("scroll-structure");
-  const inner = fields(structures[0].payload), sections = inner.filter(f => f.number === 1);
-  if (sections.length > 100 || sections.some(f => f.wire !== 2)) throw new Error("scroll-sections");
-  const parsed = sections.map(f => fields(f.payload));
+  if (contentType && !/protobuf|octet-stream/i.test(contentType)) throw new Error("scroll-format");
+  let structure,begin,end,count=0,slot,existing=false,verified=false;
+  scanFields(bytes,(n,w,a,b,v,start,stop)=>{
+    if (n!==1) return;
+    if (structure || w!==2) error();
+    structure=bytes.subarray(a,b);begin=start;end=stop;
+  });
+  if (!structure) error();
   // NpvScrollResponse.structure(1) -> NpvScrollStructure.sections(1)
   // -> Section.lyrics(5) -> Lyrics.entity_uri(1).
   // Each native section also carries Section.section_info(23).section_id(1).
-  return { format: "protobuf", hasLyrics: parsed.some(fs => fs.some(f => f.number === 5)),
+  // Scan opaque sections in place, retaining only a single empty slot.
+  scanFields(structure,(n,w,a,b,v,start,stop)=>{
+    if (n!==1) return;
+    if (++count>100 || w!==2) error();
+    const row=structure.subarray(a,b);
+    let lyric,info,other=false;
+    scanFields(row,(field,wire,x,y)=>{
+      if (field===5) {
+        if (wire!==2 || lyric) error();
+        lyric=row.subarray(x,y);
+      } else if (field===23) {
+        if (wire!==2 || info) error();
+        info=row.subarray(x,y);
+      } else {
+        other=true;
+        // An explicit track reference must agree with the request. Without
+        // a MIME type it is also required as independent evidence of a card.
+        if (field===4 && wire===2) {
+          const credits=row.subarray(x,y);
+          scanFields(credits,(k,t,l,r)=>{
+            if (k!==1) return;
+            if (t!==2 || r-l>512) error();
+            const ref=text(credits.subarray(l,r));
+            if (ref===uri) verified=true;
+            else if (ref.startsWith("spotify:")) error();
+          });
+        }
+      }
+    });
+    if (!lyric) return;
+    if (other || slot) error();
+    if (lyric.length && !(lyric.length===2 && lyric[0]===10 && lyric[1]===0)) existing=true;
+    if (info?.length && !existing) {
+      if (info.length>64) error();
+      const f=fields(info);
+      if (f.length!==1 || word(f,1)!==LYRICS_SECTION) error();
+    }
+    slot=[start,stop];
+  });
+  if (!contentType && !verified) error();
+  if (existing) return keep("protobuf");
+  if (!slot && count>=100) error();
+  return { format: "protobuf", hasLyrics:false,
     add() {
       const card = dataField(1, join([
         dataField(5, stringField(1, uri)), dataField(23, stringField(1, LYRICS_SECTION))
       ]));
-      return replaceField(root, 1, dataField(1, join([card, ...inner.map(f => f.raw)])));
+      const [a,b]=slot || [0,0];
+      return join([bytes.subarray(0,begin),uint(10),uint(structure.length+card.length-(b-a)),
+        structure.subarray(0,a),card,structure.subarray(b),bytes.subarray(end)]);
     } };
 }
 function settings(env = {}) {
@@ -857,13 +1009,20 @@ function loadCache(ctx, scope) {
     const value = JSON.parse(e.saved);
     costs.set(value,cost(e)); return value;
   }
-  function bounded(input) {
+  function bounded(input,preload=false) {
     const kept = [], seen = new Set(); let size = overhead();
+    let metaCount=0,metaChars=0;
     for (let i = input.length - 1; i >= 0 && kept.length < entryCap; i--) {
       const e = input[i];
       if (!goodObject(e) || typeof e.key !== "string" || !Number.isFinite(e.expires) || e.expires <= Date.now() || seen.has(e.key)) continue;
       let length; try { length = cost(e); } catch { continue; }
       if (length > charCap / 2 || size + length > charCap) continue;
+      // Large playlist preloads must not use the entire shared cache. Leave
+      // space for recently retrieved lyrics, translations and source hints.
+      if (preload && (e.key.startsWith("meta:") || e.key.startsWith("availability:"))) {
+        if (metaCount>=entryCap*7/8 || metaChars+length>charCap*3/4) continue;
+        metaCount++; metaChars+=length;
+      }
       size += length; seen.add(e.key); kept.push(e);
     }
     return kept.reverse();
@@ -909,7 +1068,7 @@ function loadCache(ctx, scope) {
         // Include cooldown metadata in the same serialized storage limit.
         for (const host of Object.keys(cooldowns)) if (cooldowns[host] <= Date.now()) delete cooldowns[host];
         mergeCooldowns(latest.cooldowns);
-        const complete = bounded([...merged.values()]);
+        const complete = bounded([...merged.values()],scope?.preload);
         if (indexed) {
           const parts = complete.map(e => latest.ranges && !Object.hasOwn(e,"value") ? e.saved : JSON.stringify({key:e.key,value:e.value,expires:e.expires}));
           const raw = '{"sizes":' + JSON.stringify(parts.map(s => s.length)) + ',"entries":[' + parts.join(',') + '],"cooldowns":' + JSON.stringify(cooldowns) + '}';
@@ -1086,6 +1245,14 @@ async function http(ctx, url, state, options = {}, allowMissing = false) {
       : await ctx.http.get(url, common);
   }
   catch (error) {
+    // Only a settled, anonymous catalog GET may retry. Keep it serial, share
+    // the byte/request budget and network lease, and never retry a status code.
+    if (state.catalogRetryDeadline && error.pendingTransport===false && error.message==="native http timeout" &&
+        state.catalogRetryDeadline-Date.now()>=500 && budget && budget.requests<=4 &&
+        host==="open.spotify.com" && !options.body) {
+      const deadline=Math.min(state.catalogRetryDeadline,Date.now()+1200);
+      return http(ctx,url,{...state,catalogRetryDeadline:0,deadline},options,allowMissing);
+    }
     // Fast track changes must not repeatedly launch the same failing transport.
     // This also gives non-cancellable native requests time to finish quietly.
     state.cache.cooldowns[host] = Math.max(state.cache.cooldowns[host] || 0, Date.now() + 15000);
@@ -1212,6 +1379,7 @@ function artistKey(key) {
   switch (key) {
     case "silencewang": return "汪苏泷";
     case "jaychou": return "周杰伦";
+    case "cindyyen": return "袁咏琳";
     case "stefaniesun":
     case "yanzisun": return "孙燕姿";
     default: return key;
@@ -1828,7 +1996,8 @@ async function backup(ctx, meta, state, timedOnly = false) {
   const fast = !timedOnly && ctx.env?.FALLBACK_MODE === "fast";
   const cached = cachedBackup(state,meta.id,fast,timedOnly); if (cached !== undefined) return cached;
   state.attempts = [];
-  const sourceBudget = {requests:0,bytes:0}; state.sourceUsage = sourceBudget;
+  const sourceBudget = state.catalogBudget || {requests:0,bytes:0}; state.sourceUsage = sourceBudget;
+  state.catalogBudget = null;
   const lookupDeadline = Math.min(state.deadline - 1200,Date.now() + 7000);
   const localeKey = ctx.catalogLanguage && "catalog:"+ctx.catalogLanguage+":"+meta.id;
   const savedLocale = localeKey && localizedSearchMetadata(meta,state.cache.get(localeKey));
@@ -1840,7 +2009,8 @@ async function backup(ctx, meta, state, timedOnly = false) {
     state.readSpotifyEmbed = true;
     try {
       const local = await publicTrackIdentity(ctx,meta.id,{
-        ...state,sourceBudget,deadline:Math.min(lookupDeadline,Date.now()+1200)
+        ...state,sourceBudget,deadline:Math.min(lookupDeadline,Date.now()+1200),
+        catalogRetryDeadline:Math.min(lookupDeadline-2500,Date.now()+2400)
       });
       const verified = localizedSearchMetadata(meta,local);
       if (verified) {
@@ -1928,8 +2098,8 @@ async function backup(ctx, meta, state, timedOnly = false) {
       }
       ctx.lookupLog?.(SOURCES[provider]+(doc ? " 已匹配" : " 没有可确认的同版本歌词"));
       state.attempts.push({ provider, result: doc ? "matched" : "no-match" });
-      if (!doc && rememberMisses) {
-        const expires = Date.now() + (state.localeUnavailable ? 15000 : 90000); missUntil = Math.min(missUntil,expires);
+      if (!doc && rememberMisses && !state.localeUnavailable) {
+        const expires = Date.now() + 90000; missUntil = Math.min(missUntil,expires);
         state.cache.put((timedOnly ? "source-sync-miss:v1:" : "source-miss:v1:") + provider + ":" + meta.id,{revision:SOURCE_REVISION},0,expires);
       }
       if (doc) {
@@ -1958,7 +2128,8 @@ async function backup(ctx, meta, state, timedOnly = false) {
     if (Date.now() + 250 >= lookupDeadline || sourceBudget.requests >= SOURCE_REQUEST_LIMIT || sourceBudget.bytes >= SOURCE_BYTE_LIMIT) break;
   }
   if (plain) { state.cache.put(key,plain); return unpackLyrics(plain); }
-  if (state.localeUnavailable) missUntil = Math.min(missUntil,Date.now()+15000);
+  // Incomplete localization is not proof that this recording has no lyrics.
+  if (state.localeUnavailable) return null;
   // A static official response already supplies text. Cache a short, complete
   // no-timeline search separately; never replace it with another plain result,
   // retain a second lyric document or turn transport failures into misses.
@@ -1979,23 +2150,29 @@ function spotifyHeaders(ctx, accept = "application/x-protobuf") {
   if (!/^Bearer [^\s]+$/i.test(auth)) return null;
   // Reuse only in-flight credentials, only for this request's Spotify host.
   const headers = { Authorization: auth, Accept: accept, [INTERNAL]: "1" };
-  if (ctx.catalogLanguage) headers["Accept-Language"] = ctx.catalogLanguage;
   for (const name of ["client-token", "app-platform", "spotify-app-version"]) {
     const value = header(ctx.request.headers, name); if (value) headers[name] = value;
   }
   return headers;
 }
-function cacheMetadata(state, parsed) {
+function cacheMetadata(state, parsed,rememberAvailability=true) {
   const key = "meta:" + parsed.meta.id, old = state.cache.get(key), next = parsed.meta;
-  const same = old && old.id === next.id && old.title === next.title && old.album === next.album && old.duration === next.duration &&
-    (old.isrc === next.isrc || !next.isrc) && Array.isArray(old.artists) && old.artists.length === next.artists.length && old.artists.every((name,i) => name === next.artists[i]);
-  if (!same) state.cache.put(key,next);
+  const compatible = old && old.id === next.id && old.title === next.title && old.duration === next.duration &&
+    (!next.album || !old.album || old.album===next.album) && (!next.isrc || !old.isrc || old.isrc===next.isrc) &&
+    Array.isArray(old.artists) && old.artists.length === next.artists.length && old.artists.every((name,i) => name === next.artists[i]);
+  if (!compatible) state.cache.put(key,next);
+  else if (next.album && !old.album || next.isrc && !old.isrc) {
+    const merged={...next,album:next.album || old.album || ""};
+    if (!merged.isrc && old.isrc) merged.isrc=old.isrc;
+    state.cache.put(key,merged);
+  }
   const available = "availability:" + next.id;
-  if (parsed.hasLyrics !== null && state.cache.get(available) !== parsed.hasLyrics) state.cache.put(available,parsed.hasLyrics,300000);
+  if (rememberAvailability && parsed.hasLyrics !== null && state.cache.get(available) !== parsed.hasLyrics) state.cache.put(available,parsed.hasLyrics,300000);
 }
 async function metadata(ctx, host, id, state) {
   const key = "meta:" + id, cached = state.cache.get(key);
   if (goodObject(cached) && cached.id === id) return cached;
+  if (ctx.catalogLanguage) return anonymousMetadata(ctx,host,id,state);
   const headers = spotifyHeaders(ctx); if (!headers) return publicMetadata(ctx,id,state);
   const hex = base62Hex(id);
   try {
@@ -2016,6 +2193,14 @@ async function metadata(ctx, host, id, state) {
     if (/^http-(?:401|403|429)$/.test(str(error.message)) || ["network-busy","transport-pending","work-superseded","deadline"].includes(error.message)) throw error;
     return publicMetadata(ctx,id,state);
   }
+}
+// Surge uses this public, localized track view directly on a cold miss.
+// Do not read credentials or replay a user's signed request.
+async function anonymousMetadata(ctx,host,id,state) {
+  state.catalogBudget={requests:0,bytes:0};
+  state.readSpotifyEmbed=true;
+  return publicMetadata(ctx,id,{...state,sourceBudget:state.catalogBudget,
+    deadline:Math.min(state.deadline,Date.now()+1200),catalogRetryDeadline:Math.min(state.deadline-4000,Date.now()+2400)});
 }
 async function publicTrackIdentity(ctx,id,state) {
   const headers = {Accept:"text/html","User-Agent":"VerseLyrics/"+VERSION};
@@ -2436,8 +2621,8 @@ export default async function(ctx) {
   if (!state.cache) state.cache = loadCache(ctx,cacheScope);
   try {
     if (scroll) {
-      const card = scrollDocument(bytes, header(ctx.response.headers, "Content-Type"), scroll[2]);
-      if (card.hasLyrics) { status(ctx, "播放器已下发歌词卡片，等待实际歌词请求。"); return unchanged(); }
+      const card = scrollDocument(bytes, header(ctx.response.headers, "Content-Type"), scroll[2],ctx.scanCardJSON);
+      if (card.hasLyrics) { ctx.cardPresent?.(); status(ctx, "播放器已下发歌词卡片，等待实际歌词请求。"); return unchanged(); }
       if (!config.discover || config.provider === "off") { status(ctx, "播放器没有歌词卡片；无词发现或备用源已关闭，请在模块设置开启。"); return unchanged(); }
       // The card list is on the player's critical loading path. Do not gate it
       // on a second authenticated Spotify request or a slow external lookup.
@@ -2449,7 +2634,14 @@ export default async function(ctx) {
     if (extended) {
       if (/json/i.test(header(ctx.response.headers, "Content-Type"))) { status(ctx, "已命中批量元数据，但当前 JSON 结构未适配；保留响应，等待播放器卡片请求。"); return unchanged(); }
       const batch = extendedTracks(bytes);
-      for (const record of batch.records) cacheMetadata(state, record);
+      // A large preload provides no reliable now-playing position. Prioritize
+      // the first identities and avoid a second short-lived flag per track.
+      // All valid tracks still get their entry flag, even outside the cache.
+      if (batch.records.length>16) {
+        cacheScope.preload=true;
+        const limit=ctx.env?.MEMORY_MODE==="compact"?56:100;
+        for(let i=Math.min(limit,batch.records.length)-1;i>=0;i--) cacheMetadata(state,batch.records[i],false);
+      } else for (const record of batch.records) cacheMetadata(state, record);
       const selected = config.discover && config.provider !== "off" ? batch.records.filter(r => r.hasLyrics === false) : [];
       status(ctx, "批量元数据：缓存 " + batch.records.length + " 首歌曲信息；" + (selected.length ? "已将 " + selected.length + " 首无词歌曲的有词标记设为 true；等待客户端请求歌词。" : "未更改有词标记。"));
       return selected.length ? { headers: responseHeaders(ctx, "protobuf"), body: batch.writeFlags(selected) } : unchanged();

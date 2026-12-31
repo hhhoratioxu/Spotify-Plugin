@@ -42,7 +42,7 @@ export function macMetadataEntry(request, response, env, codec) {
     let hex;
     if (typeof doc.gid === 'string' && /^[0-9a-f]{32}$/.test(doc.gid)) hex = doc.gid;
     else {
-      if (!flag || typeof doc.gid !== 'string' || !/^[A-Za-z0-9+/]{22}==$/.test(doc.gid)) return null;
+      if ((!flag && !codec.allowOmittedBase64Flag) || typeof doc.gid !== 'string' || !/^[A-Za-z0-9+/]{22}==$/.test(doc.gid)) return null;
       const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
       if (alphabet.indexOf(doc.gid[21]) & 15) return null;
       let bits = 0, accumulator = 0; hex = '';

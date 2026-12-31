@@ -161,7 +161,7 @@ function macMetadataEntry(request, response, env, codec) {
     let hex;
     if (typeof doc.gid === 'string' && /^[0-9a-f]{32}$/.test(doc.gid)) hex = doc.gid;
     else {
-      if (!flag || typeof doc.gid !== 'string' || !/^[A-Za-z0-9+/]{22}==$/.test(doc.gid)) return null;
+      if ((!flag && !codec.allowOmittedBase64Flag) || typeof doc.gid !== 'string' || !/^[A-Za-z0-9+/]{22}==$/.test(doc.gid)) return null;
       const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
       if (alphabet.indexOf(doc.gid[21]) & 15) return null;
       let bits = 0, accumulator = 0; hex = '';
@@ -357,13 +357,20 @@ function loadCache(ctx, scope) {
     const value = JSON.parse(e.saved);
     costs.set(value,cost(e)); return value;
   }
-  function bounded(input) {
+  function bounded(input,preload=false) {
     const kept = [], seen = new Set(); let size = overhead();
+    let metaCount=0,metaChars=0;
     for (let i = input.length - 1; i >= 0 && kept.length < entryCap; i--) {
       const e = input[i];
       if (!goodObject(e) || typeof e.key !== "string" || !Number.isFinite(e.expires) || e.expires <= Date.now() || seen.has(e.key)) continue;
       let length; try { length = cost(e); } catch { continue; }
       if (length > charCap / 2 || size + length > charCap) continue;
+      // Large playlist preloads must not use the entire shared cache. Leave
+      // space for recently retrieved lyrics, translations and source hints.
+      if (preload && (e.key.startsWith("meta:") || e.key.startsWith("availability:"))) {
+        if (metaCount>=entryCap*7/8 || metaChars+length>charCap*3/4) continue;
+        metaCount++; metaChars+=length;
+      }
       size += length; seen.add(e.key); kept.push(e);
     }
     return kept.reverse();
@@ -409,7 +416,7 @@ function loadCache(ctx, scope) {
         // Include cooldown metadata in the same serialized storage limit.
         for (const host of Object.keys(cooldowns)) if (cooldowns[host] <= Date.now()) delete cooldowns[host];
         mergeCooldowns(latest.cooldowns);
-        const complete = bounded([...merged.values()]);
+        const complete = bounded([...merged.values()],scope?.preload);
         if (indexed) {
           const parts = complete.map(e => latest.ranges && !Object.hasOwn(e,"value") ? e.saved : JSON.stringify({key:e.key,value:e.value,expires:e.expires}));
           const raw = '{"sizes":' + JSON.stringify(parts.map(s => s.length)) + ',"entries":[' + parts.join(',') + '],"cooldowns":' + JSON.stringify(cooldowns) + '}';
@@ -426,13 +433,19 @@ function loadCache(ctx, scope) {
     }
   };
 }
-function cacheMetadata(state, parsed) {
+function cacheMetadata(state, parsed,rememberAvailability=true) {
   const key = "meta:" + parsed.meta.id, old = state.cache.get(key), next = parsed.meta;
-  const same = old && old.id === next.id && old.title === next.title && old.album === next.album && old.duration === next.duration &&
-    (old.isrc === next.isrc || !next.isrc) && Array.isArray(old.artists) && old.artists.length === next.artists.length && old.artists.every((name,i) => name === next.artists[i]);
-  if (!same) state.cache.put(key,next);
+  const compatible = old && old.id === next.id && old.title === next.title && old.duration === next.duration &&
+    (!next.album || !old.album || old.album===next.album) && (!next.isrc || !old.isrc || old.isrc===next.isrc) &&
+    Array.isArray(old.artists) && old.artists.length === next.artists.length && old.artists.every((name,i) => name === next.artists[i]);
+  if (!compatible) state.cache.put(key,next);
+  else if (next.album && !old.album || next.isrc && !old.isrc) {
+    const merged={...next,album:next.album || old.album || ""};
+    if (!merged.isrc && old.isrc) merged.isrc=old.isrc;
+    state.cache.put(key,merged);
+  }
   const available = "availability:" + next.id;
-  if (parsed.hasLyrics !== null && state.cache.get(available) !== parsed.hasLyrics) state.cache.put(available,parsed.hasLyrics,300000);
+  if (rememberAvailability && parsed.hasLyrics !== null && state.cache.get(available) !== parsed.hasLyrics) state.cache.put(available,parsed.hasLyrics,300000);
 }
 function macRememberMetadata(record,hasLyrics) {
   const storage={get:key=>$persistentStore.read(key),set:(key,value)=>$persistentStore.write(value,key)};
