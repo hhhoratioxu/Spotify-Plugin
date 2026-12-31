@@ -23,19 +23,20 @@ const settings={
   MEMORY_MODE:{value:'standard',label:'缓存容量',help:'standard 最多 128 条、64,000 字符，compact 最多 64 条、32,000 字符。'},
   PREFERRED_SOURCE:{value:'auto',label:'优先歌词源',help:'备用歌词源设为 auto 时，可填写一个来源代码优先查询，其他来源继续尝试。'},
   LOOKUP_LOG:{value:'false',label:'补词日志',help:'排查时设为 true，切歌后在策略页刷新 SpotifyLyrics 面板，可查看最近 3 分钟的处理状态。默认关闭，不记录歌名、歌词、网址或凭据。'},
+  LOOKUP_TRACK:{value:'all',label:'单曲筛选',help:'仅对补词日志和面板生效。all 查看全部，填入 22 位 Spotify 曲目 ID 只看该歌的卡片和歌词请求。无需填分享链接，不影响其他歌曲补词。'},
 };
 export const surgeDefaults=Object.fromEntries(Object.entries(settings).map(([name,{value}])=>[name,value]));
 const overview=[
   '适用 Surge 6 的 iPhone、iPad 和 Mac。',
   '1. 同步补词。后台优先用简体中文曲名和艺人名搜索 QQ 音乐等曲库，Spotify 显示语言不变。',
   '2. 歌词翻译。中文原词保留，其他语言可翻译。',
-  '3. 手机正文限量。过大的响应由 Spotify 原样接收。',
+  '3. 手机正文限量。播放时的自动脚本在独立 WebView 进程运行，超大响应原样放行。',
   '4. Mac 逐行双语。在可兼容的歌词中同时显示原词和译文。',
   '5. 歌词入口。识别播放列表和自动续播，补全空白卡片，保留已有歌词入口。',
   '6. 版本识别。用完整艺人署名、演唱会专辑和时长区分现场与录音室版本。',
   '7. 状态面板。在策略页点刷新，查看脚本和 HTTPS 解密开关。排查时开启补词日志。',
   '使用时需开启 Surge 的 HTTPS 解密。',
-  '更新于 2026-12-31 12:30:21（UTC+8）。',
+  '更新于 2026-12-31 12:54:13（UTC+8）。',
 ].join('　');
 
 const host=String.raw`^https://(?:spclient\.wg|[a-z0-9-]+-spclient)\.spotify\.com(?::443)?/`;
@@ -54,6 +55,10 @@ export function createSurgeModule(scriptPath=name=>runtimeURL(runtimeDir+name)) 
   // Surge displays one description for the entire parameter table.
   const help=Object.entries(settings).map(([name,{value,label,help}],index)=>
     `${index+1}. ${label}（${name}，默认 ${value}）${help}`);
+  // On iOS JSC shares the VPN process. Isolate every automatic hook from
+  // that process, including the small request hook. It never reads a body.
+  const request=(tag,platform,engine)=>
+    `SpotifyLyrics-${tag}-Request = type=http-request,pattern=${pattern([lyrics,track,scroll,batch,...startup,context,state])},script-path=${scriptPath(names.request)},timeout=3,argument="${args}",engine=${engine} #!${platform}-ONLY`;
   const response=(tag,paths,script,size,timeout,platform)=>
     `SpotifyLyrics-${tag} = type=http-response,pattern=${pattern(paths)},script-path=${scriptPath(script)},requires-body=true,binary-body-mode=true,max-size=${size},timeout=${timeout},argument="${args}",engine=webview #!${platform}-ONLY`;
   return [
@@ -67,7 +72,8 @@ export function createSurgeModule(scriptPath=name=>runtimeURL(runtimeDir+name)) 
     '#!arguments-desc='+['true 表示开启，false 表示关闭。',...help].join('　'),
     '',
     '[Script]',
-    `SpotifyLyrics-Request = type=http-request,pattern=${pattern([lyrics,track,scroll,batch,...startup,context,state])},script-path=${scriptPath(names.request)},timeout=3,argument="${args}",engine=jsc`,
+    request('iOS','IOS','webview'),
+    request('Mac','MACOS','jsc'),
     response('iOS-Lyrics',[lyrics],names.lyrics,64000,12,'IOS'),
     response('iOS-Track',[track,scroll],names.entry,64000,3,'IOS'),
     response('iOS-Batch',[batch,context],names.entry,98304,3,'IOS'),
@@ -102,7 +108,8 @@ export function writeLocalSurgePackage(directory=join(root,'build/surge6/Spotify
     '',
     '将 SpotifyLyrics.sgmodule 与 script 文件夹放到 Surge 当前配置文件的目录，保留 script/SpotifyLyricsSurge6/ 结构。',
     '启用模块 SpotifyLyrics。使用已信任的 Surge CA 证书并开启 HTTPS 解密，再打开 Spotify。',
-    '没有卡片时，把 LOOKUP_LOG 设为 true。完全退出 Spotify 再打开并切歌。3 分钟内在 iPhone 的 Surge 策略页或 Mac 的 Panels 菜单刷新 SpotifyLyrics。面板可能含预加载歌曲。排查后关闭该选项并再刷新一次。',
+    '没有卡片时，把 LOOKUP_LOG 设为 true。只看《傻笑》可把 LOOKUP_TRACK 从 all 改为 3xq7azfdQ3ESaxBDnioxmS。只填曲目编号，不填分享链接。',
+    '完全退出 Spotify 再打开并切歌。3 分钟内在 iPhone 的 Surge 策略页或 Mac 的 Panels 菜单刷新 SpotifyLyrics。排查后将 LOOKUP_LOG 关闭、LOOKUP_TRACK 恢复为 all，再刷新一次。',
     '模块内列出了每个设置的用途和默认值。TARGET_LANGUAGE 默认为 zh-CN，填 zh-TW 可显示繁体译文。',
     '',
   ].join('\n'));

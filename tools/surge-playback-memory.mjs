@@ -1,8 +1,8 @@
-// Isolated desktop memory model for the three installed Surge scripts together.
+// Isolated macOS or Simulator memory model for the three installed Surge scripts together.
 // The same synthetic storage is reused across tracks. No Spotify process,
 // network, profile, playback or account is involved.
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {compileProbe} from './surge-memory-probe.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -93,17 +93,16 @@ function __verify(){
 `;
 }
 try {
-  const sdk=execFileSync('xcrun',['--sdk','macosx','--show-sdk-path'],{encoding:'utf8'}).trim();
-  execFileSync('clang',['-isysroot',sdk,'-O2','-Wall','-Wextra','-framework','JavaScriptCore',runner,'-o',exe]);
+  const {platform,probe}=compileProbe(runner,exe);
   const rows=[];
   for (const compact of [false,true]) for(const [mode,count,repeats,release] of [
     ['cold',1,1,true],['warm',1,40,true],['switch',1,40,true],
-    ['duplicates',8,1,true],['duplicates',8,1,false],
-    ['different',2,1,true],['different',8,1,true],['different',8,1,false]
+    ['duplicates',2,1,false],['duplicates',3,1,false],['duplicates',8,1,true],['duplicates',8,1,false],
+    ['different',2,1,true],['different',2,1,false],['different',3,1,false],['different',8,1,true],['different',8,1,false]
   ]) {
     writeFileSync(host,fixture(mode,compact));
     const args=[host,join(scripts,'SpotifyLyrics.js'),String(repeats),String(count),'shared',...release?['release-completed']:[]];
-    const r=JSON.parse(execFileSync(exe,args,{encoding:'utf8',timeout:30000}));
+    const r=probe(args);
     const slots=mode==='different'?2:1;
     assert.equal(r.peakFootprintSupported,true);assert.equal(r.maxPendingContexts,slots);
     assert.equal(r.coalesced,count-slots);assert.ok(r.result.cacheChars<=(compact?32000:64000));
@@ -114,7 +113,7 @@ try {
       peakFootprintBytes:r.peakFootprintBytes,peakResidentBytes:r.peakResidentBytes,elapsedMs:r.milliseconds,
       maxPendingContexts:r.maxPendingContexts,coalesced:r.coalesced,syntheticCalls:r.totalCalls,cacheChars:r.result.cacheChars});
   }
-  console.log(JSON.stringify({recordedAt:new Date().toISOString(),platform:'macOS JavaScriptCore '+process.arch,
+  console.log(JSON.stringify({recordedAt:new Date().toISOString(),platform,
     scope:'Synthetic iOS branch, request and entry scripts plus the lyric script in each context. QQ 503, successful NetEase search, 80 authored test rows, unavailable artwork. Separate sequential, duplicate and distinct 404 bursts. The distinct tests enable logging. Excludes actual WebView, VPN host, iPhone, UI and network.',
     runtimeCommit:staged?null:runtimeRelease.revision,hashes,runnerSHA256:createHash('sha256').update(readFileSync(runner)).digest('hex'),rows},null,2));
 }finally{rmSync(scratch,{recursive:true,force:true});}

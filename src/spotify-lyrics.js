@@ -690,37 +690,106 @@ function extendedTracks(bytes, keepCredits = false) {
       } catch (e) { if (e.message === "extended-track-limit") throw e; }
     }
   }
-  return { records,
-    writeFlags(selected) {
-      const entities = new Map(), groups = new Map();
-      for (const record of selected) {
-        const payload=last(record.anyFields,2,2).payload;
-        // Singular protobuf scalars use the final value. replaceField writes
-        // the new flag once even if a sender repeated the scalar.
-        const track = replaceField(parts(payload,{18:0},18,64),18,numberField(18,1));
-        const any = replaceField(record.anyFields, 2, dataField(2, track));
-        // Rebuild the wrapper just once. Keep untouched fields as views,
-        // including entity locale, provider status and unknown extensions.
-        const value = join(record.entityFields.map(field=>{
-          if (field.number===3) return dataField(3,any);
-          if (field.number!==1) return field.raw;
-          const h=parts(field.payload,{2:2,4:0,5:0});
-          return dataField(1,join([...h.filter(f=>!f.number).map(f=>f.raw),numberField(4,300),numberField(5,0)]));
-        }));
-        entities.set(record.entity, dataField(3, value)); groups.set(record.group, record.groupFields);
-      }
-      const replacements = new Map();
-      for (const [group, fs] of groups) {
-        const value = join(fs.map(field=>{
-          if (field.number!==1) return entities.get(field) || field.raw;
-          const h=parts(field.payload,{2:0,3:0});
-          return dataField(1,join([...h.filter(f=>!f.number).map(f=>f.raw),numberField(2,300),numberField(3,0)]));
-        }));
-        replacements.set(group, dataField(2, value));
-      }
-      return join(root.map(f => replacements.get(f) || f.raw));
+  // A 100-track preload used to allocate a new Uint8Array at every level
+  // (track, Any, entity, group, root). Copy the untouched runs straight into
+  // one output. Only tags 1, 2 and 3 are opened here. Under LIMIT their
+  // lengths take at most three bytes, including at the 128/16384 boundaries.
+  function writeFlags(selected) {
+    const changes=new Map(), changedGroups=new Map();
+    for (const record of selected) {
+      changes.set(record.entity, record);
+      changedGroups.set(record.group, record.groupFields);
     }
-  };
+    if (!changes.size) return bytes;
+    // Two optional TTL pairs, a flag, and up to two extra length bytes per
+    // wrapper. Leave room for open length prefixes until they are finalized.
+    const out=new Uint8Array(Math.min(LIMIT+16,bytes.length+48*changes.size+16));
+    const hasLyrics=numberField(18,1);
+    const groupTTL=join([numberField(2,300),numberField(3,0)]);
+    const entityTTL=join([numberField(4,300),numberField(5,0)]);
+    let cursor=0;
+    function raw(data) {
+      if (cursor+data.length>out.length) throw new Error("body-limit");
+      out.set(data,cursor);
+      cursor+=data.length;
+    }
+    function start(field) {
+      if (cursor+4>out.length) throw new Error("body-limit");
+      out[cursor++]=field*8+2;
+      const pos=cursor;
+      cursor+=3;
+      return pos;
+    }
+    function end(pos) {
+      const size=cursor-pos-3;
+      if (size>LIMIT || size>=2097152) throw new Error("body-limit");
+      const count=size<128?1:size<16384?2:3;
+      if (count<3) {
+        out.copyWithin(pos+count,pos+3,cursor);
+        cursor-=3-count;
+      }
+      out[pos]=(size&127)|(count>1?128:0);
+      if (count>1) out[pos+1]=((size>>>7)&127)|(count>2?128:0);
+      if (count>2) out[pos+2]=size>>>14;
+    }
+    function header(payload,group) {
+      const offset=start(1);
+      let previous=0,seen=0;
+      scanFields(payload,(n,w,a,b,v,x,y)=>{
+        // Entity headers also lose the stale ETag. Status, locale and
+        // unknown fields keep their original wire bytes and order.
+        if (group ? n!==2 && n!==3 : n!==2 && n!==4 && n!==5) return;
+        if ((seen & (1<<n)) || w!==(!group && n===2 ? 2 : 0)) throw new Error("extended-envelope");
+        seen|=1<<n;
+        if (previous<x) raw(payload.subarray(previous,x));
+        previous=y;
+      });
+      if (previous<payload.length) raw(payload.subarray(previous));
+      raw(group?groupTTL:entityTTL);
+      end(offset);
+    }
+    function writeTrack(payload) {
+      const offset=start(2);
+      let previous=0,flags=0;
+      scanFields(payload,(n,w,a,b,v,x,y)=>{
+        if (n!==18) return;
+        if (w!==0 || ++flags>64) throw new Error("metadata-lyrics-flag");
+        if (previous<x) raw(payload.subarray(previous,x));
+        if (flags===1) raw(hasLyrics);
+        previous=y;
+      });
+      if (previous<payload.length) raw(payload.subarray(previous));
+      if (!flags) raw(hasLyrics);
+      end(offset);
+    }
+    for (const group of root) {
+      const members=changedGroups.get(group);
+      if (!members) { raw(group.raw); continue; }
+      const outer=start(2);
+      for (const field of members) {
+        if (field.number===1) { header(field.payload,true); continue; }
+        const record=changes.get(field);
+        if (!record) { raw(field.raw); continue; }
+        const value=start(3);
+        for (const e of record.entityFields) {
+          if (e.number===1) header(e.payload,false);
+          else if (e.number===3) {
+            const any=start(3);
+            for (const item of record.anyFields) {
+              if (item.number===2) writeTrack(item.payload);
+              else raw(item.raw);
+            }
+            end(any);
+          } else raw(e.raw);
+        }
+        end(value);
+      }
+      end(outer);
+    }
+    if (cursor>LIMIT) throw new Error("body-limit");
+    return out.subarray(0,cursor);
+  }
+  return {records,writeFlags};
 }
 // Lookup-only TRACK_V4 reader. Scan envelopes without retaining rewrite field
 // trees, and decode metadata only for the requested Spotify track. The entry

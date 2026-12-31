@@ -95,6 +95,20 @@ for(const system of ['iOS','macOS']){
     assert.equal(result.headers.Accept,'application/x-protobuf');
     assert.deepEqual(result.logs,['[SpotifyLyrics] 歌词正文请求']);
   });
+  test(system+' single-song diagnostics do not change the lookup or pass the configured ID to a catalog',async()=>{
+    const other='3xq7azfdQ3ESaxBDnioxmS';
+    for (const focus of [id,other]) {
+      const store=metadata(system);
+      store.delete('SpotifyLyrics.stage.t');
+      const {catalog,run}=lookup(system,store,{}, {env:{...config,LOOKUP_TRACK:focus}});
+      const result=await run;
+      assert.equal(result.result.status,200);
+      assert.deepEqual(catalog.selected,[qqId]);
+      assert.equal(store.has('SpotifyLyrics.stage.l'),focus===id);
+      assert.equal(result.logs.some(line=>line.includes('[SpotifyLyrics]')),focus===id);
+      assert.doesNotMatch(JSON.stringify([result.calls,result.logs,store.get('SpotifyLyrics.stage.l')]),new RegExp(other));
+    }
+  });
   for(const mode of ['warm','QQ unavailable','cold'])test(system+' concert without a live title, '+mode,async()=>{
     const store=mode==='cold'?new Map():metadata(system,mode==='warm'?english:local);
     const {catalog,run}=lookup(system,store,{qqUnavailable:mode==='QQ unavailable'});

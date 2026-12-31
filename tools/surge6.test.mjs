@@ -56,7 +56,12 @@ test('Surge module exposes the preserved defaults and one request script with no
   for (const platform of ['IOS','MACOS']) {
     const [r,...others]=rules(profile,platform).filter(rule=>rule.type==='http-request');
     assert.deepEqual(others,[]);
-    assert.equal(r.engine,'jsc');
+    assert.equal(r.engine,platform==='IOS'?'webview':'jsc');
+    if (platform==='IOS') {
+      const automatic=rules(profile,platform).filter(rule=>rule.type.startsWith('http-'));
+      assert.equal(automatic.length,5);
+      assert.ok(automatic.every(rule=>rule.engine==='webview'));
+    }
     assert.equal(r['requires-body'],undefined);
     assert.equal(r.argument.slice(1,-1),Object.keys(surgeDefaults).map(key=>key+'={{{'+key+'}}}').join('&'));
     const match=new RegExp(r.pattern);

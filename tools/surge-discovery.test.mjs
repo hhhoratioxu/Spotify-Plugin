@@ -7,6 +7,7 @@ import {base62Hex,fields,numberField as n,stringField as s,dataField as d,join a
   extendedTracks,parseDocument} from '../src/spotify-lyrics.js';
 import {surgeArgument,nativeTranslation} from './translation-host.mjs';
 import {createSurgeModule,surgeDefaults} from './surge-module.mjs';
+import {boundedJSON} from '../Loon/Development/SpotifyMacMetadata20261114/bounded-json.mjs';
 import {packagedModules,desktopHarness} from '../Loon/Development/SpotifyMacMetadata20261114/desktop-modules.mjs';
 
 const stage=fileURLToPath(new URL('../build/current-runtime/',import.meta.url));
@@ -164,6 +165,65 @@ test('iOS reserves the larger range for TRACK_V4 and context lists, with indepen
     const out=invoke(batch,input);
     assert.equal(out.body,undefined);
     assert.equal(out.store.size,0);
+  }
+});
+
+test('bounded track JSON preserves token offsets and rejects malformed scalars and escaped duplicate keys',()=>{
+  const source=String.raw` {"\u0061" : -1.203e+15, "b" : ["x\"y",false,null,{"c":9007199254740993}], "__proto__":{} } `;
+  const {doc,members}=boundedJSON(source);
+  assert.deepEqual(doc,JSON.parse(source));
+  assert.equal(Object.getPrototypeOf(members),null);
+  assert.equal(source.slice(...members.a),'-1.203e+15');
+  assert.equal(source.slice(...members.b),String.raw`["x\"y",false,null,{"c":9007199254740993}]`);
+  for (const value of ['-','.4','5.','01','1e-','+4','tRUE','nUll','true false','false0',
+    String.raw`"\u0x11"`,String.raw`"\j"`,String.raw`{"album":1,"\u0061lbum":2}`]) {
+    assert.throws(()=>boundedJSON('{"track":'+value+'}'),undefined,value);
+  }
+  assert.throws(()=>boundedJSON(source,5),/structure-limit/);
+  assert.throws(()=>boundedJSON('{"track":'+'['.repeat(33)+'0'+']'.repeat(33)+'}'),/structure-limit/);
+});
+
+test('batch rewrite preserves bytes across length boundaries, duplicate flags and nonzero view offsets',()=>{
+  const extra=s(79,'opaque'),only=d(1,wire([n(1,403),s(2,'untouched')]));
+  const sibling=d(3,wire([only,s(2,uri),extra]));
+  const untouched=d(2,wire([n(2,9),s(3,'other extension')]));
+  function batchWire(payload,edited=false) {
+    const groupHeader=d(1,wire([n(1,200),extra,n(2,edited?300:8192),n(3,edited?0:512)]));
+    const header=d(1,wire([n(1,200),...edited?[]:[s(2,'stale')],s(3,'en-GB'),extra,
+      n(4,edited?300:900),n(5,edited?0:500)]));
+    const any=d(3,wire([extra,s(1,'type.googleapis.com/spotify.metadata.Track'),d(2,payload),extra]));
+    const entity=d(3,wire([extra,header,s(2,uri),any,extra]));
+    return wire([untouched,extra,d(2,wire([extra,groupHeader,n(2,10),sibling,entity,extra])),extra,untouched]);
+  }
+  for (const size of [126,127,128,16382,16383,16384,64000]) {
+    const padding=size-track().length-(size>16384?2:size>128?1:0);
+    const plain=track({padding});
+    assert.equal(plain.length,size);
+    for (const [before,after] of [
+      [plain,wire([plain,n(18,1)])],
+      [track({padding,flags:[n(18,1),extra,n(18,0)]}),track({padding,flags:[n(18,1),extra]})],
+    ]) {
+      const original=batchWire(before);
+      const view=wire([extra,original,extra]).subarray(extra.length,extra.length+original.length);
+      const parsed=extendedTracks(view);
+      assert.equal(parsed.records.length,1);
+      assert.equal(parsed.records[0].hasLyrics,false);
+      assert.deepEqual(parsed.writeFlags(parsed.records),batchWire(after,true));
+      assert.deepEqual(view,original);
+    }
+  }
+});
+
+test('invalid cache header or too many flags cannot cause a partial batch rewrite',()=>{
+  const tooMany=track({flags:Array.from({length:65},()=>n(18,0))});
+  const corrupt=d(3,wire([d(1,wire([n(1,200),n(4,500),n(4,600)])),s(2,uri),
+    d(3,wire([s(1,'type.googleapis.com/spotify.metadata.Track'),d(2,track())]))]));
+  for (const row of [envelope(tooMany),corrupt]) {
+    const input=batchOf([envelope(track()),row]);
+    const copy=input.slice(),batchReader=extendedTracks(input);
+    assert.throws(()=>batchReader.writeFlags(batchReader.records));
+    assert.equal(invoke(batch,input).body,undefined);
+    assert.deepEqual(input,copy);
   }
 });
 

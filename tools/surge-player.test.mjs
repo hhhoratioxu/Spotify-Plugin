@@ -177,6 +177,49 @@ test('a hanging local API cannot hang the panel or complete twice',()=>{
 });
 
 for(const system of ['iOS','macOS']) {
+  test(system+' only the chosen song contributes card and lyric events, including concurrent preloads',()=>{
+    const h=hostFor(system,{LOOKUP_LOG:'true',LOOKUP_TRACK:id});
+    const other='76fA8sJqN2JGonoyv474Uj';
+    const unrelated=lyrics.replace(id,other)+'?clientLanguage=en-GB&target='+id;
+    h.request(unrelated);
+    h.response(unrelated,{status:403});
+    h.request(page);
+    h.request(card.replace(id,other));
+    assert.equal(h.store.size,0);
+    assert.deepEqual(h.logs,[]);
+    assert.match(h.panel().content,/未见指定歌曲/);
+    h.request(card.replaceAll(':','%3A'));
+    const patched=h.response(card,{body:Buffer.from('{"structure":{"sections":[]}}')});
+    assert.equal(JSON.parse(Buffer.from(patched.body)).structure.sections[0].lyrics.entityUri,uri);
+    h.request(lyrics+'?clientLanguage=en-GB');
+    h.response(lyrics,{status:403});
+    h.request(unrelated);
+    h.response(unrelated,{status:401});
+    const filtered=h.panel();
+    assert.match(filtered.content,/仅指定歌曲/);
+    assert.match(filtered.content,/卡片 200 已补入口 · 歌词 403 保留/);
+    assert.doesNotMatch(filtered.content,/401|含预加载/);
+    assert.doesNotMatch(JSON.stringify([filtered,h.logs,...h.store]),new RegExp(id+'|'+other+'|PRIVATE|clientLanguage'));
+    // A changed module parameter must not display another song's old state.
+    assert.match(h.panel({$argument:{LOOKUP_LOG:true,LOOKUP_TRACK:other}}).content,/未见指定歌曲/);
+    assert.equal(h.store.size,0);
+    h.request(lyrics);
+    assert.match(h.panel({$argument:'LOOKUP_LOG=true&LOOKUP_TRACK=all'}).content,/未见匹配请求/);
+    assert.equal(h.store.size,0);
+  });
+  test(system+' invalid or disabled single-track filter never stops the card hook',()=>{
+    for(const value of ['all?invalid','%','https://open.spotify.com/track/'+id,id.slice(1)]) {
+      const h=hostFor(system,{LOOKUP_LOG:true,LOOKUP_TRACK:value});
+      assert.ok(h.response(card,{body:Buffer.from('{"structure":{"sections":[]}}')}).body);
+      assert.equal(h.store.size,0);
+      assert.match(h.panel().content,/22 位曲目 ID/);
+      assert.doesNotMatch(h.logs.join(' '),/PRIVATE|https:|3xq7a/);
+    }
+    const h=hostFor(system,{LOOKUP_LOG:false,LOOKUP_TRACK:id});
+    h.request(lyrics);
+    assert.equal(h.store.size,0);
+    assert.equal(h.logs.length,0);
+  });
   test(system+' panel follows the request, card and lyric hooks when the console is silent',()=>{
     const h=hostFor(system,{LOOKUP_LOG:'true'});
     const extra={console:{log(){throw Error('console unavailable');}}};

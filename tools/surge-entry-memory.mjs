@@ -1,7 +1,7 @@
-// Desktop JavaScriptCore pressure tests for the iOS branch of the compiled
+// macOS or Simulator JavaScriptCore pressure tests for the iOS branch of the compiled
 // Surge entry hook. No network, Spotify app or running tunnel is involved.
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {compileProbe} from './surge-memory-probe.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -93,14 +93,14 @@ function __verify(){if(!__done||!sync)throw Error("asynchronous entry");return {
 `;
 }
 try {
-  const sdk=execFileSync('xcrun',['--sdk','macosx','--show-sdk-path'],{encoding:'utf8'}).trim();
-  execFileSync('clang',['-isysroot',sdk,'-O2','-Wall','-Wextra','-framework','JavaScriptCore',runner,'-o',exe]);
+  const {platform,probe}=compileProbe(runner,exe);
   const rows=[];
   for(const [name,route,body,log=false] of cases) {
     writeFileSync(host,fixture(route,body,log));
-    for(const [concurrency,repeats,release] of [[1,1,false],[4,1,false],[8,1,false],[8,5,true]]) {
+    // Distinguish the documented 2/3-session limits from deliberate overload.
+    for(const [concurrency,repeats,release] of [[1,1,false],[2,1,false],[3,1,false],[4,1,false],[8,1,false],[8,5,true]]) {
       const args=[host,script,String(repeats),String(concurrency),'shared',...release?['release-completed']:[]];
-      const r=JSON.parse(execFileSync(exe,args,{encoding:'utf8',timeout:30000}));
+      const r=probe(args);
       assert.equal(r.peakFootprintSupported,true);
       assert.equal(r.maxPendingContexts,0);
       assert.equal(r.totalCalls,0);
@@ -110,7 +110,7 @@ try {
         elapsedMs:r.milliseconds});
     }
   }
-  console.log(JSON.stringify({recordedAt:new Date().toISOString(),platform:'macOS JavaScriptCore '+process.arch,
+  console.log(JSON.stringify({recordedAt:new Date().toISOString(),platform,
     scope:'Synthetic iOS entry payloads. Contexts are evaluated sequentially and retained or released as noted. No proxy host, network or real iPhone memory measurement.',
     sha256:sha(readFileSync(script)),runnerSHA256:sha(readFileSync(runner)),
     synchronous:true,transportCalls:0,rows},null,2));

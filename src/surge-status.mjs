@@ -1,18 +1,31 @@
 // Shared by the module generator and the three pinned Surge scripts.
 // These functions are compiled into the host scripts, not imported at runtime.
-export const surgeVersion = '2026.12.31.1';
+export const surgeVersion = '2026.12.31.2';
 
 export function surgeLogging(value) {
   return /^(?:true|1|on|yes)$/i.test(String(value ?? '').trim());
 }
 
+// Only the optional module setting supplies a scope. Compare the complete
+// case-sensitive ID from the route before recording any diagnostic event.
+// The short configuration checksum separates old panel slots when the user
+// changes the filter. It is never used to select a song or match a request.
+export function surgeScope(env, id) {
+  const focus = String(env.LOOKUP_TRACK ?? '').trim();
+  if (!focus || /^all$/i.test(focus)) return surgeVersion;
+  if (!/^[0-9A-Za-z]{22}$/.test(focus) || (id !== undefined && id !== focus)) return '';
+  let value = 0;
+  for (let i=0; i<focus.length; i++) value = (Math.imul(value,31) + focus.charCodeAt(i)) >>> 0;
+  return surgeVersion + '.' + value.toString(36);
+}
+
 // One fixed slot per stage. No URL, identity, response text, headers or
 // diagnostic messages are accepted. A failed write must never affect playback.
-export function surgeNote(stage, state, code = 0) {
+export function surgeNote(stage, state, code, scope) {
   try {
-    if (!/^[gtbpacl]$/.test(stage) || !/^[qrinkdfu]$/.test(state)) return;
+    if (!scope || !/^[gtbpacl]$/.test(stage) || !/^[qrinkdfu]$/.test(state)) return;
     const status = Number.isInteger(code) && code >= 100 && code <= 599 ? code : 0;
-    $persistentStore.write([surgeVersion, Date.now(), state, status].join('|'), 'SpotifyLyrics.stage.' + stage);
+    $persistentStore.write([scope, Date.now(), state, status].join('|'), 'SpotifyLyrics.stage.' + stage);
   } catch {}
 }
 
@@ -21,6 +34,7 @@ export function surgeNote(stage, state, code = 0) {
 export function surgePanel(env, valid, done) {
   const title = 'SpotifyLyrics · ' + surgeVersion;
   const logging = surgeLogging(env.LOOKUP_LOG);
+  const scope = surgeScope(env), focused = scope && scope !== surgeVersion;
   const disabled = env.DISCOVER_MISSING === 'false' || env.FALLBACK_PROVIDER === 'off';
   const names = {g:'启动', t:'单曲', b:'批量', p:'列表', a:'播放状态', c:'卡片', l:'歌词'};
   const states = {q:'仅见请求', r:'保留', i:'已补入口', n:'已有入口', k:'已更新', d:'发现关闭', f:'已补词', u:'查询忙'};
@@ -34,7 +48,7 @@ export function surgePanel(env, valid, done) {
       const parts = typeof value === 'string' && value.length <= 64 ? value.split('|') : [];
       const [version, time, state, code] = parts;
       const age = now - Number(time);
-      if (!logging || version !== surgeVersion || parts.length !== 4 || !/^\d{13}$/.test(time) ||
+      if (!logging || !scope || version !== scope || parts.length !== 4 || !/^\d{13}$/.test(time) ||
           age < 0 || age > 180000 || !Object.hasOwn(states, state) || !/^(?:0|[1-5]\d\d)$/.test(code)) {
         $persistentStore.write(null, slot);
         continue;
@@ -55,13 +69,15 @@ export function surgePanel(env, valid, done) {
     else if (!logging) {
       style = 'info';
       lines.push('排查时将 LOOKUP_LOG 设为 true，切歌后点刷新。');
-    } else if (!storage) lines.push('无法读取本地状态，请查看脚本日志。');
+    } else if (!scope) lines.push('单曲筛选请填 22 位曲目 ID 或 all，无需粘贴分享链接。');
+    else if (!storage) lines.push('无法读取本地状态，请查看脚本日志。');
+    else if (!events.length && focused) lines.push('近 3 分钟未见指定歌曲的卡片或歌词请求。请核对曲目 ID，重开 Spotify 再刷新。');
     else if (!events.length) lines.push('近 3 分钟未见匹配请求。请检查脚本下载与 spclient 解密，重开 Spotify 再刷新。');
     else {
       events.sort((a,b)=>a.age-b.age);
       const card = events.find(e=>e.key === 'c'), lyrics = events.find(e=>e.key === 'l');
       const recent = events.filter(e=>e!==card && e!==lyrics).slice(0,2);
-      lines.push('近 3 分钟 · 最近 ' + Math.floor(events[0].age/1000) + ' 秒前 · 可能含预加载歌曲');
+      lines.push('近 3 分钟 · 最近 ' + Math.floor(events[0].age/1000) + ' 秒前 · ' + (focused ? '仅指定歌曲' : '可能含预加载歌曲'));
       if (recent.length) lines.push(recent.map(e=>e.line).join(' · '));
       lines.push((card?.line || '未见卡片') + ' · ' + (lyrics?.line || '未见歌词'));
       if (events.some(e=>e.state==='q')) lines.push('若持续仅见请求，检查响应大小与同类脚本。');
