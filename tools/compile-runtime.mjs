@@ -20,6 +20,8 @@ export function compileRuntime(root=project) {
   try {
     for (const [name,dest] of Object.entries({
       'src/build.mjs':'build.mjs',
+      'src/surge-status.mjs':'surge-status.mjs',
+      'src/surge-tracks.mjs':'surge-tracks.mjs',
       'src/spotify-lyrics.js':'core/spotify-lyrics.js',
       'src/native-adapter.js':'native-adapter.js',
       'src/native-flow.mjs':'native-flow.mjs',
@@ -65,7 +67,7 @@ export function compileRuntime(root=project) {
     if (!isrcParser) throw Error('Missing recording identifier parser');
     save('Loon/script/SpotifyLyrics.Versions.js',Buffer.from(isrcParser[0]+'\n'+readFileSync(join(root,versionAction),'utf8')));
     for(const path of [versionAction,'src/mac-network.mjs','tools/mac-runtime.mjs','tools/mac-metadata-cache.mjs','Loon/Development/SpotifyMacMetadata20261114/mac-fallback-compat.mjs','Loon/Development/SpotifyMacMetadata20261114/candidate-codec.mjs'])inputs.push({path,sha256:sha(readFileSync(join(root,path)))});
-    const manifest={schema:1,core:'3.2.2',patch:'surge-iphone-card-discovery',inputs,macPresentationSHA256:sha(Buffer.from(macDisplay.toString())),artifacts:artifacts.sort((a,b)=>a.path.localeCompare(b.path))};
+    const manifest={schema:1,core:'3.2.2',patch:'surge-iphone-playback-discovery',inputs,macPresentationSHA256:sha(Buffer.from(macDisplay.toString())),artifacts:artifacts.sort((a,b)=>a.path.localeCompare(b.path))};
     mkdirSync(stage,{recursive:true});writeFileSync(join(stage,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
     return {stage,manifest};
   } finally {rmSync(scratch,{recursive:true,force:true});}

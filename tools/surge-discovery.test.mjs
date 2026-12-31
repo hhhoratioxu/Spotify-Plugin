@@ -57,6 +57,7 @@ for (const system of ['iOS','macOS']) {
   for(const [label,input,type] of [
     ['normal',cards(credits),pb],['missing MIME with verified track URI',cards(credits),''],
     ['empty lyric payload',cards(credits,d(1,d(5,new Uint8Array()))),pb],
+    ['standalone section identity',cards(credits,d(1,d(23,s(1,section)))),pb],
     ['empty URI with original section identity',cards(credits,d(1,wire([d(5,s(1,'')),d(23,s(1,section))]))),pb],
   ])test(system+' native cards repair '+label+' and keep every unrelated byte',()=>{
     const path=scroll.replace(':track:','%3Atrack%3a');
@@ -70,6 +71,8 @@ for (const system of ['iOS','macOS']) {
   for (const [label,structure] of [
     ['no repeated sections',{}],['null slot',{sections:[{lyrics:null}]}],
     ['empty slot',{sections:[{lyrics:{}}]}],['empty URI',{sections:[{lyrics:{entityUri:''}}]}],
+    ['standalone section identity',{sections:[{sectionInfo:{sectionId:section}}]}],
+    ['null default URI',{sections:[{lyrics:{entityUri:null}}]}],
     ['no lyrics',{sections:[{credits:{entityUri:uri}}]}]
   ]) test(system+' JSON cards '+label+' preserve raw future values',()=>{
     const extra='"future" : 18446744073709551613';
@@ -80,9 +83,27 @@ for (const system of ['iOS','macOS']) {
     assert.ok(text.includes(extra));
     const rows=JSON.parse(text).structure.sections.filter(x=>Object.hasOwn(x,'lyrics'));
     assert.deepEqual(rows,[{lyrics:{entityUri:uri},sectionInfo:{sectionId:section}}]);
+    assert.equal(JSON.parse(text).structure.sections.filter(row=>row.sectionInfo?.sectionId===section).length,1);
     assert.equal(invoke(scroll,out.body,{type:json,system}).body,undefined);
   });
 }
+test('a reserved lyrics ID is filled in place in both encodings and conflicts never drop future fields',()=>{
+  const slot=d(1,d(23,s(1,section)));
+  const out=invoke(scroll,cards(credits,slot));
+  const rows=fields(fields(out.body)[0].payload);
+  assert.equal(rows.length,2);
+  assert.ok(Buffer.from(rows[0].raw).equals(credits));
+  assert.ok(Buffer.from(rows[1].raw).equals(nativeCard));
+  const blank={section_info:{section_id:section}},first={credits:{entity_uri:uri}};
+  const jsonOut=invoke(scroll,JSON.stringify({structure:{sections:[first,blank]}}),{type:json});
+  assert.deepEqual(JSON.parse(Buffer.from(jsonOut.body)).structure.sections,
+    [first,{lyrics:{entity_uri:uri},...blank}]);
+  for(const input of [cards(slot,slot),cards(slot,nativeCard),cards(d(1,wire([d(23,s(1,section)),s(77,'opaque')])))])
+    assert.equal(invoke(scroll,input).body,undefined);
+  for(const sections of [[blank,blank],[{...blank,unknown:true}],[{...blank,sectionInfo:{}}]])
+    assert.equal(invoke(scroll,JSON.stringify({structure:{sections}}),{type:json}).body,undefined);
+});
+
 test('preserve native cards, unavailable content, wrong types, conflicts and malformed input',()=>{
   for(const [body,options] of [
     [cards(nativeCard)], [cards(credits),{status:401}],[cards(credits),{status:403}],[cards(credits),{status:404}],
@@ -119,11 +140,12 @@ test('explicit track references must agree in typed, untyped, and alternate JSON
 });
 
 const identity=store=>JSON.parse(store.get(key)||'{}').entries?.find(e=>e.key==='meta:'+id)?.value;
-test('iOS admits only the targeted additional TRACK_V4 range, with an independent body limit',()=>{
+test('iOS reserves the larger range for TRACK_V4 and context lists, with independent body limits',()=>{
   const profile=createSurgeModule();
   const responses=profile.split('\n').filter(line=>line.includes('type=http-response') && line.endsWith('#!IOS-ONLY'));
   for (const [path,max] of [[batch,98304],[scroll,64000],[single,64000],['bootstrap/v1/bootstrap',32000],
-      ['context-resolve/v1/'+uri,32000],['color-lyrics/v2/track/'+id,64000]]) {
+      ['context-resolve/v1/'+uri,98304],['context-resolve/v1/autoplay',98304],
+      ['connect-state/v1/devices/abcdefghijklmnop',32000],['color-lyrics/v2/track/'+id,64000]]) {
     const matches=responses.filter(line=>new RegExp(line.match(/pattern=([^,]+)/)[1]).test(base+path));
     assert.equal(matches.length,1);
     assert.equal(Number(matches[0].match(/max-size=(\d+)/)[1]),max);
@@ -213,6 +235,73 @@ test('Surge recognizes the verified binary GID when the JSON default flag is omi
     assert.equal(out.store.size,0);
   }
 });
+
+const anyType='type.googleapis.com/spotify.metadata.Track';
+function batchJSON(snake=false,items=[{}]) {
+  const group=snake?'extended_metadata':'extendedMetadata',kind=snake?'extension_kind':'extensionKind';
+  const data=snake?'extension_data':'extensionData',ref=snake?'entity_uri':'entityUri';
+  return {[group]:[
+    {[kind]:5,[data]:[{[ref]:uri,[data]:{hasLyrics:false,extension:{name:'} " \\" ['}}}]},
+    {[kind]:snake?10:'TRACK_V4',header:{[snake?'provider_error_status':'providerErrorStatus']:0},
+      [data]:items.map(patch=>({[ref]:uri,header:{[snake?'status_code':'statusCode']:200,locale:'en-GB'},
+        [data]:{'@type':anyType,...metadata,gid:gid.toString('base64'),...patch}}))}
+  ]};
+}
+for (const system of ['iOS','macOS']) {
+  for (const snake of [true,false])test(system+' typed JSON batch preserves opaque bytes and fills only the recognized track flag '+snake,()=>{
+    const flag=snake?'has_lyrics':'hasLyrics';
+    const other='0000000000000000000007';
+    const latter={gid:base62Hex(other),name:'Second title',artist:[{name:'Solo'}]};
+    const obj=batchJSON(snake,[{identifier:'LONG',[flag]:false},latter]);
+    const elements=obj[snake?'extended_metadata':'extendedMetadata'][1][snake?'extension_data':'extensionData'];
+    elements[1][snake?'entity_uri':'entityUri']='spotify:track:'+other;
+    const text=JSON.stringify(obj).replace('"LONG"','90071992547409973');
+    const out=invoke(batch,text,{system,type:snake?json:'application/octet-stream',env:{LOOKUP_LOG:true}});
+    assert.ok(out.body,JSON.stringify(out.logs));
+    const modified=Buffer.from(out.body).toString();
+    assert.ok(modified.includes('90071992547409973'));
+    const expected=JSON.parse(text);
+    const rows=expected[snake?'extended_metadata':'extendedMetadata'][1][snake?'extension_data':'extensionData'];
+    for(const row of rows)row[snake?'extension_data':'extensionData'][flag]=true;
+    assert.deepEqual(JSON.parse(modified),expected);
+    assert.equal(out.headers['Cache-Control'],'no-store');
+    assert.equal(identity(out.store).title,name);
+    assert.equal(identity(out.store).artists.join('/'),original.join('/'));
+    assert.equal(invoke(batch,modified,{system,type:json}).body,undefined);
+    assert.equal(invoke(batch,text,{system,type:json,env:{DISCOVER_MISSING:false}}).body,undefined);
+  });
+  test(system+' typed JSON batch ignores other Any payloads, ambiguous identity, denials and malformed data',()=>{
+    for(const patch of [{'@type':'type.googleapis.com/spotify.metadata.Album'},{'@type':undefined},
+      {gid:'bad'},{gid:'0'.repeat(32)},{hasLyrics:'false'},{hasLyrics:false,has_lyrics:false},{restriction:[{}]},
+      {contentAccessStatus:{}},{showUpsell:true},{artist:[]},{duration:0},{name:''}]){
+      const result=invoke(batch,JSON.stringify(batchJSON(false,[patch])),{system,type:json});
+      assert.equal(result.body,undefined,JSON.stringify(patch));
+      assert.equal(result.store.size,0);
+    }
+    const valid=JSON.stringify(batchJSON());
+    for(const text of [valid.replace('"statusCode":200','"statusCode":403'),valid.replace('"providerErrorStatus":0','"providerErrorStatus":403'),
+      valid.replace('"@type":','"@type":"other","@type":'),valid.replace('{"extendedMetadata":','{"extended_metadata":[],"extendedMetadata":'),
+      valid.slice(0,-1),JSON.stringify(batchJSON(false,[{},{}])),JSON.stringify(batchJSON(false,Array(101).fill({})))]) {
+      const out=invoke(batch,text,{system,type:json});
+      assert.equal(out.body,undefined);assert.equal(out.store.size,0);
+    }
+    const good=invoke(batch,JSON.stringify(batchJSON(false,[{hasLyrics:true}])),{system,type:json});
+    assert.equal(good.body,undefined);
+    assert.equal(identity(good.store).title,name);
+  });
+  test(system+' typed batch handles escaped keys, nested decoys and input work limits',()=>{
+    const source=JSON.stringify(batchJSON(false,[{future:{hasLyrics:false,name:'你好 " [\\]'},hasLyrics:false}]));
+    const escaped=source.replaceAll('"extensionData"','"\\u0065xtensionData"').replaceAll('"hasLyrics":false','"has\\u004cyrics" :  false');
+    const marker=escaped.lastIndexOf('false');
+    const good=invoke(batch,escaped,{system,type:json});
+    assert.equal(Buffer.from(good.body).toString(),escaped.slice(0,marker)+'true'+escaped.slice(marker+5));
+    for (const bad of [escaped.replace('"has\\u004cyrics"','"hasLyrics":true,"has\\u004cyrics"'),
+      source.replace('"hasLyrics":false','"hasLyrics":"\\u00zz"'),source.slice(0,-1)+',"future":['+'0,'.repeat(6150)+'0]}']) {
+      const output=invoke(batch,bad,{system,type:json});
+      assert.equal(output.body,undefined);assert.equal(output.store.size,0);
+    }
+  });
+}
 
 test('opt-in logging separates a request, missing response, existing card and newly added card',()=>{
   const env={LOOKUP_LOG:true};

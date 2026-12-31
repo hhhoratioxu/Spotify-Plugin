@@ -95,27 +95,34 @@ function nativeArguments() {
   if (typeof $argument !== "undefined") add($argument);
   return env;
 }
-function boundedJSON(input) {
+function boundedJSON(input,maxNodes=32768) {
   if(typeof input!=='string'||input.length>262144)throw Error('json-limit');
+  if(!Number.isInteger(maxNodes)||maxNodes<1||maxNodes>32768)throw Error('structure-limit');
   let i=0,nodes=0;const members=Object.create(null);
-  const white=()=>{while(i<input.length&&/[ \t\r\n]/.test(input[i]))i++;};
-  const string=()=>{
+  const isSpace=c=>c===32||c===9||c===10||c===13;
+  const white=()=>{while(i<input.length&&isSpace(input.charCodeAt(i)))i++;};
+  // Only keys need to be decoded during the duplicate check. Decode the
+  // values once, when JSON.parse materializes the validated document.
+  const string=(key=false)=>{
     if(input[i]!=='"')throw Error('string');const start=i++;
+    let escapedKey=false;
     while(i<input.length){
-      const c=input.charCodeAt(i++);if(c===34)return JSON.parse(input.slice(start,i));if(c<32)throw Error('control');
-      if(c===92){const escaped=input[i++];if(escaped==='u'){if(!/^[0-9a-fA-F]{4}$/.test(input.slice(i,i+4)))throw Error('escape');i+=4;}else if(!'"\\/bfnrt'.includes(escaped||'\u0000'))throw Error('escape');}
+      const c=input.charCodeAt(i++);
+      if(c===34)return key?(escapedKey?JSON.parse(input.slice(start,i)):input.slice(start+1,i-1)):undefined;
+      if(c<32)throw Error('control');
+      if(c===92){escapedKey=true;const escaped=input[i++];if(escaped==='u'){if(!/^[0-9a-fA-F]{4}$/.test(input.slice(i,i+4)))throw Error('escape');i+=4;}else if(!'"\\/bfnrt'.includes(escaped||'\u0000'))throw Error('escape');}
     }throw Error('unterminated');
   };
   function value(depth){
-    if(depth>32||++nodes>32768)throw Error('structure-limit');white();const start=i,c=input[i];
+    if(depth>32||++nodes>maxNodes)throw Error('structure-limit');white();const start=i,c=input[i];
     if(c==='{'){
       i++;white();const keys=new Set();if(input[i]==='}'){i++;return;}
-      while(true){white();const key=string();if(keys.has(key))throw Error('duplicate');keys.add(key);white();if(input[i++]!==':')throw Error('colon');white();const at=i;value(depth+1);if(depth===0)members[key]=[at,i];white();const separator=input[i++];if(separator==='}')return;if(separator!==',')throw Error('comma');}
+      while(true){white();const key=string(true);if(keys.has(key))throw Error('duplicate');keys.add(key);white();if(input[i++]!==':')throw Error('colon');white();const at=i;value(depth+1);if(depth===0)members[key]=[at,i];white();const separator=input[i++];if(separator==='}')return;if(separator!==',')throw Error('comma');}
     }
     if(c==='['){i++;white();if(input[i]===']'){i++;return;}while(true){value(depth+1);white();const separator=input[i++];if(separator===']')return;if(separator!==',')throw Error('comma');}}
     if(c==='"'){string();return;}
     for(const token of ['true','false','null'])if(input.startsWith(token,i)){i+=token.length;return;}
-    while(i<input.length&&!/[ \t\r\n,\]}]/.test(input[i]))i++;
+    while(i<input.length&&!isSpace(input.charCodeAt(i))&&input[i]!==','&&input[i]!==']'&&input[i]!=='}')i++;
     if(!/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/.test(input.slice(start,i)))throw Error('number');
   }
   white();if(input[i]!=='{')throw Error('root');value(0);white();if(i!==input.length)throw Error('trailing');
@@ -193,6 +200,10 @@ function macMetadataEntry(request, response, env, codec) {
     // A cache failure must never prevent returning the compatible response.
     try {
       const record = {gid:hex,title:doc.name,album:doc.album.name,artists:doc.artist.map(artist => artist.name),duration:doc.duration / 1000};
+      if (codec.rememberArtistGids && doc.artist.length<=8) {
+        const ids=doc.artist.map(artist=>artist.gid);
+        if (new Set(ids).size===ids.length && ids.every(id=>typeof id==='string' && /^[0-9a-f]{32}$/.test(id) && !/^0+$/.test(id))) record.artistGids=ids;
+      }
       if (codec.catalogISRC) {
         const codes = new Set();
         const named = codec.catalogISRC(doc.external_ids?.isrc);
@@ -308,7 +319,8 @@ function loadCache(ctx, scope) {
     }
     if (scope.translations) return key === translationSet || key.startsWith(linePrefix);
     if (scope.translate === false && /^(?:translations:v1:|translation:)/.test(key)) return false;
-    return key.endsWith(trackSuffix) || key.startsWith("source-order:v1:") || key.startsWith(linePrefix);
+    return key.endsWith(trackSuffix) || key.startsWith("source-order:v1:") || key.startsWith(linePrefix) ||
+      key==="catalog-artists:v1:zh-CN";
   }
   function overhead() { return JSON.stringify(indexed ? {sizes:[],entries:[],cooldowns} : {entries:[],cooldowns}).length; }
   function mergeCooldowns(value) {
@@ -437,11 +449,14 @@ function cacheMetadata(state, parsed,rememberAvailability=true) {
   const key = "meta:" + parsed.meta.id, old = state.cache.get(key), next = parsed.meta;
   const compatible = old && old.id === next.id && old.title === next.title && old.duration === next.duration &&
     (!next.album || !old.album || old.album===next.album) && (!next.isrc || !old.isrc || old.isrc===next.isrc) &&
+    (!next.artistGids || !old.artistGids || JSON.stringify(next.artistGids)===JSON.stringify(old.artistGids)) &&
     Array.isArray(old.artists) && old.artists.length === next.artists.length && old.artists.every((name,i) => name === next.artists[i]);
   if (!compatible) state.cache.put(key,next);
-  else if (next.album && !old.album || next.isrc && !old.isrc) {
+  else if (next.album && !old.album || next.isrc && !old.isrc || next.artistGids && !old.artistGids) {
     const merged={...next,album:next.album || old.album || ""};
     if (!merged.isrc && old.isrc) merged.isrc=old.isrc;
+    if (!merged.artistGids && old.artistGids) merged.artistGids=old.artistGids;
+    if (Number.isSafeInteger(old.releaseDay) && !Number.isSafeInteger(merged.releaseDay)) merged.releaseDay=old.releaseDay;
     state.cache.put(key,merged);
   }
   const available = "availability:" + next.id;

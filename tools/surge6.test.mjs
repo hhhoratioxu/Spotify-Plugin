@@ -20,13 +20,14 @@ const endpoint={
   custom:'user-customization-service/v1/customize',
   boot:'bootstrap/v1/bootstrap',
   context:'context-resolve/v1/spotify:playlist:'+track,
+  autoplay:'context-resolve/v1/autoplay',
   state:'connect-state/v1/devices/abcdefghijklmnop',
 };
 const requestURL=path=>'https://spclient.wg.spotify.com/'+path;
 const compiled=name=>new vm.Script(readFileSync(new URL('build/current-runtime/runtime/Surge/script/SpotifyLyrics.'+name+'.js',root),'utf8'));
 const entry=compiled('Entry'), request=compiled('Request');
 function rules(text,platform) {
-  return text.split('\n').filter(line=>line.startsWith('VerseLyrics-')).flatMap(line=>{
+  return text.split('\n').filter(line=>line.startsWith('SpotifyLyrics-')).flatMap(line=>{
     const marker=/\s+#!(IOS|MACOS)-ONLY$/.exec(line);
     if (marker && marker[1]!==platform) return [];
     const value=line.slice(line.indexOf(' = ')+3,marker?.index);
@@ -59,7 +60,7 @@ test('Surge module exposes the preserved defaults and one request script with no
     assert.equal(r['requires-body'],undefined);
     assert.equal(r.argument.slice(1,-1),Object.keys(surgeDefaults).map(key=>key+'={{{'+key+'}}}').join('&'));
     const match=new RegExp(r.pattern);
-    for (const [kind,path] of Object.entries(endpoint)) assert.equal(match.test(requestURL(path)),!['context','state'].includes(kind),kind);
+    for (const [kind,path] of Object.entries(endpoint)) assert.equal(match.test(requestURL(path)),true,kind);
   }
 });
 
@@ -94,7 +95,7 @@ test('Surge iPhone and Mac select one bounded binary response per Spotify route'
         assert.equal(match['requires-body'],'true','a Surge 404 can only be replaced with body access');
         assert.equal(match['binary-body-mode'],'true');
         assert.equal(match.engine,'webview');
-        const size=platform==='MACOS'?(kind==='lyrics'?262144:131072):kind==='batch'?98304:(['lyrics','track','scroll'].includes(kind)?64000:32000);
+        const size=platform==='MACOS'?(kind==='lyrics'?262144:131072):['batch','context','autoplay'].includes(kind)?98304:(['lyrics','track','scroll'].includes(kind)?64000:32000);
         assert.equal(Number(match['max-size']),size);
       }
     }
@@ -118,7 +119,7 @@ test('Surge request keeps compression and format negotiation while revalidating 
   assert.equal(out['If-None-Match'],undefined);
   assert.equal(out['If-Modified-Since'],undefined);
   assert.equal(out['X-Retain'],'1');
-  for(const path of [endpoint.context,endpoint.state]) assert.equal(invoke(request,{url:requestURL(path),headers}).headers,undefined);
+  for(const path of [endpoint.context,endpoint.autoplay,endpoint.state]) assert.equal(invoke(request,{url:requestURL(path),headers}).headers,undefined);
   assert.equal(invoke(request,{url:requestURL(endpoint.lyrics),method:'HEAD',headers}).headers,undefined);
   assert.equal(invoke(request,{url:requestURL(endpoint.lyrics),headers:{...headers,'x-verselyrics-internal':'1'}}).headers,undefined);
 });
@@ -143,8 +144,9 @@ test('both Surge platforms preserve the Spotify app language on intercepted requ
     for(const languages of [{'accept-language':'en-GB,en;q=0.9'},{'Accept-Language':'zh-TW,ja;q=0.8'},{}]) {
       const headers={...languages,Authorization:'synthetic','Accept-Encoding':'gzip'};
       for(const [name,path] of Object.entries(endpoint)) {
-        const r=invoke(request,{url:requestURL(path),method:name==='batch'?'POST':'GET',headers,system});
-        if(name==='context' || name==='state') { assert.equal(r.headers,undefined); continue; }
+        const method=name==='state'?'PUT':['batch','autoplay'].includes(name)?'POST':'GET';
+        const r=invoke(request,{url:requestURL(path),method,headers,system});
+        if(['context','autoplay','state'].includes(name)) { assert.equal(r.headers,undefined); continue; }
         const actual=Object.entries(r.headers).filter(([key])=>key.toLowerCase()==='accept-language');
         assert.deepEqual(actual,Object.entries(languages),system+' '+name);
         assert.equal(r.headers.Authorization,'synthetic');

@@ -25,7 +25,7 @@ const EXTENDED_URL = new RegExp("^https://(" + HOST + ")(?::443)?/extended-metad
 const SCROLL_URL = new RegExp("^https://(" + HOST + ")(?::443)?/scrollsita/v1/scroll/spotify(?::|%3[aA])track(?::|%3[aA])([0-9A-Za-z]{22})/?(?:\\?.*)?$");
 const LANGUAGES = ["zh-CN", "zh-TW", "en", "ja", "ko", "fr", "de", "es", "pt", "it", "ru", "ar", "hi", "id", "vi", "th", "tr", "nl", "pl", "sv", "uk", "he", "fa", "ms", "el"];
 const SOURCES = { lrclib: "LRCLIB", qq: "QQ 音乐", netease: "网易云音乐", kugou: "酷狗音乐", kuwo: "酷我音乐", lyricsovh: "lyrics.ovh" };
-const SOURCE_REVISION = 15;
+const SOURCE_REVISION = 16;
 const SOURCE_REQUEST_LIMIT = 12;
 const SOURCE_BYTE_LIMIT = 256 * 1024;
 const NEW_SOURCE_LIMIT = 96 * 1024;
@@ -288,19 +288,27 @@ function hexBase62(hex) {
 function checkTranslationRows(rows, count) {
   if (!Array.isArray(rows) || rows.length !== count || rows.some(row => typeof row !== "string")) throw new Error("native-line-count");
 }
+function lyricAccessNotice(obj) {
+  if (!goodObject(obj)) return false;
+  return obj.showUpsell===true || obj.show_upsell===true ||
+    ["contentAccessStatus","content_access_status","restriction","restrictions"].some(k=>Object.hasOwn(obj,k));
+}
 function parseDocument(bytes, contentType) {
   if (bytes.length > LIMIT) throw new Error("body-limit");
   let at = 0; while (at < bytes.length && [9, 10, 13, 32].includes(bytes[at])) at++;
-  if (/json/i.test(contentType) || (!/protobuf|octet-stream/i.test(contentType) && bytes[at] === 123)) {
+  if (/json/i.test(contentType) || (!/protobuf/i.test(contentType) && bytes[at] === 123)) {
     const obj = JSON.parse(text(bytes));
     if (!goodObject(obj) || (obj.lyrics != null && !goodObject(obj.lyrics))) throw new Error("json-shape");
     const lyrics = obj.lyrics;
-    if (lyrics && !Array.isArray(lyrics.lines)) throw new Error("line-shape");
-    if ((lyrics?.lines.length || 0) > MAX_LINES) throw new Error("line-limit");
-    if (lyrics?.lines.some(l => !goodObject(l) || typeof l.words !== "string")) throw new Error("line-shape");
+    // A default-valued ProtoJSON lyrics container may omit its repeated
+    // lines field. No other unknown or malformed container means "empty".
+    if (lyrics && !Array.isArray(lyrics.lines) && (lyrics.lines!=null || Object.keys(lyrics).some(k=>k!=="lines"))) throw new Error("line-shape");
+    if ((lyrics?.lines?.length || 0) > MAX_LINES) throw new Error("line-limit");
+    if (lyrics?.lines?.some(l => !goodObject(l) || typeof l.words !== "string")) throw new Error("line-shape");
     const words = (lyrics?.lines || []).map(l => l.words);
     const zeroOnly = lyrics?.syncType === "LINE_SYNCED" && words.length > 1 && words.some(s => clean(s)) && lyrics.lines.every(l => l.startTimeMs === "0" || l.startTimeMs === 0);
-    return { format: "json", words, obj, lyrics, unsynced: lyrics?.syncType === "UNSYNCED" || zeroOnly, language: clean(lyrics?.language), blocked: lyrics?.showUpsell === true,
+    const blocked=lyricAccessNotice(obj) || lyricAccessNotice(lyrics) || Object.hasOwn(obj,"error") || Object.hasOwn(obj,"errors");
+    return { format: "json", words, obj, lyrics, unsynced: lyrics?.syncType === "UNSYNCED" || zeroOnly, language: clean(lyrics?.language), blocked,
       hasAlternatives: lyrics != null && Object.hasOwn(lyrics, "alternatives") && (!Array.isArray(lyrics.alternatives) || lyrics.alternatives.length > 0),
       writeNative(language, rows) {
         checkTranslationRows(rows, words.length);
@@ -331,7 +339,10 @@ function parseDocument(bytes, contentType) {
       words.push(lineWords(inner.subarray(a,b),timing.positive ? null : timing));
     } else if (number === 9) removed += end - start;
     else if (number === 10 && wire === 2) languageBytes = inner.subarray(a,b);
-    else if (number === 13 && wire === 0) blocked = value === 1;
+    else if (number === 13) {
+      if (wire!==0 || value!==0 && value!==1) throw new Error("upsell-shape");
+      if (value===1) blocked=true;
+    }
   });
   return { format: "protobuf", words, unsynced: syncType === 0 || syncType === 1 && words.length > 1 && timing.valid && !timing.positive && words.some(s => clean(s)), language: languageBytes ? text(languageBytes) : "", blocked,
     hasAlternatives: removed > 0,
@@ -547,11 +558,27 @@ async function fallbackPalette(ctx, id, state) {
   state.cache.put(key, {colors:result, source:colors ? "spotify-embed" : "neutral"}, colors ? 86400000 : 300000);
   return result;
 }
-function parseMetadata(bytes, hex, identityOnly = false) {
+function parseMetadata(bytes, hex, identityOnly = false, keepCredits = false) {
   let gid, title = "", album = "", albumPresent = false, rawDuration, flag, invalidFlag = false;
   let isrc = "", conflictingISRC = false;
   const artists = [];
-  function name(a,b) { let value = ""; scanFields(bytes.subarray(a,b),(n,w,s,e) => { if (n === 2 && w === 2) value = text(bytes.subarray(a+s,a+e)); }); return value; }
+  let artistGids = keepCredits ? [] : null;
+  function name(a,b,artist=false) {
+    let value = "", credit;
+    scanFields(bytes.subarray(a,b),(n,w,s,e) => {
+      if (n === 2 && w === 2) value = text(bytes.subarray(a+s,a+e));
+      if (artist && artistGids && n===1) {
+        if (credit !== undefined || w!==2 || e-s!==16 || artistGids.length>=8) { artistGids=null; return; }
+        credit="";
+        for (let i=a+s;i<a+e;i++) credit+=bytes[i].toString(16).padStart(2,"0");
+      }
+    });
+    if (artist && artistGids) {
+      if (!credit || /^0+$/.test(credit) || artistGids.includes(credit)) artistGids=null;
+      else artistGids.push(credit);
+    }
+    return value;
+  }
   scanFields(bytes,(n,w,a,b,value) => {
     if (n === 1) {
       if (gid || w!==2 || b-a!==16) throw new Error("metadata-id");
@@ -564,7 +591,7 @@ function parseMetadata(bytes, hex, identityOnly = false) {
     }
     else if (n === 4) {
       if (w!==2 || artists.length>=32) throw new Error("metadata-artist");
-      artists.push(name(a,b));
+      artists.push(name(a,b,true));
     }
     else if (n === 7 && w === 0) rawDuration = value;
     else if (n === 10 && w === 2 && b - a <= 64) {
@@ -590,6 +617,7 @@ function parseMetadata(bytes, hex, identityOnly = false) {
   const meta = { id: hexBase62(hex), title, album, artists,
     duration: Number.isSafeInteger(rawDuration) ? (rawDuration % 2 ? -(rawDuration + 1) / 2 : rawDuration / 2) / 1000 : 0 };
   if (isrc && !conflictingISRC) meta.isrc = isrc;
+  if (artistGids?.length===artists.length) meta.artistGids=artistGids;
   // Album is optional in TRACK_V4. A missing album uses the strict, unique
   // recording search already used for Spotify embed metadata. An explicitly
   // malformed album, missing credit or missing duration still rejects the row.
@@ -610,7 +638,7 @@ function catalogISRC(value) {
 }
 // Only the documented TRACK_V4 Any payload is parsed. Other extensions remain
 // opaque, including audio/playability/account data and all unknown wire fields.
-function extendedTracks(bytes) {
+function extendedTracks(bytes, keepCredits = false) {
   // Keep runs of opaque fields as range views. Non-track groups, artwork,
   // audio descriptors, etc. must never expand to a forest of field objects.
   // Field zero here is only a marker for an unchanged byte span, never emitted.
@@ -656,7 +684,7 @@ function extendedTracks(bytes) {
         if (!id || !any) continue;
         const anyFields=parts(any.payload,{1:2,2:2}),payload=last(anyFields,2,2);
         if (!payload || last(anyFields,1,2)?.payload.length>256 || !/(?:^|\/)spotify\.metadata\.Track$/.test(word(anyFields,1))) continue;
-        const parsed = parseMetadata(payload.payload, base62Hex(id));
+        const parsed = parseMetadata(payload.payload, base62Hex(id),false,keepCredits);
         records.push(Object.assign(parsed,{ group, groupFields, entity, entityFields, anyFields }));
         if (records.length > 100) throw new Error("extended-track-limit");
       } catch (e) { if (e.message === "extended-track-limit") throw e; }
@@ -759,18 +787,23 @@ function scrollDocument(bytes, contentType, id, scanJSON) {
         if (ref!=null && ref!=="" && ref!==uri) error();
       }
       if (Object.hasOwn(row,"section_info")) snake=true;
-      if (!Object.hasOwn(row,"lyrics")) continue;
+      if (Object.hasOwn(row,"sectionInfo") && Object.hasOwn(row,"section_info")) error();
+      const info=row.sectionInfo ?? row.section_info;
+      // A Section can retain its identity when its lyrics oneof is absent.
+      // Reuse that position, never insert a second copy of the same section.
+      const named=info?.sectionId===LYRICS_SECTION || info?.section_id===LYRICS_SECTION;
+      if (!Object.hasOwn(row,"lyrics") && !named) continue;
       const keys=Object.keys(row);
       if (keys.some(k=>!["lyrics","sectionInfo","section_info"].includes(k))) {
+        if (named) error();
         if (lyric === null) continue; // a different card with null oneof fields
         return keep("json");
       }
       if (slot>=0 || keys.length>2) error();
-      const info=row.sectionInfo ?? row.section_info;
       if (info!=null && (!goodObject(info) || Object.keys(info).length>1 ||
         Object.keys(info).some(k=>!["sectionId","section_id"].includes(k) || info[k]!==LYRICS_SECTION))) return keep("json");
       if (lyric!=null && (!goodObject(lyric) || Object.keys(lyric).length>1 ||
-        Object.keys(lyric).some(k=>!["entityUri","entity_uri"].includes(k) || lyric[k]!==""))) return keep("json");
+        Object.keys(lyric).some(k=>!["entityUri","entity_uri"].includes(k) || lyric[k]!=="" && lyric[k]!==null))) return keep("json");
       if (lyric && Object.hasOwn(lyric,"entity_uri")) snake=true;
       slot=i;
     }
@@ -848,7 +881,17 @@ function scrollDocument(bytes, contentType, id, scanJSON) {
         }
       }
     });
-    if (!lyric) return;
+    if (!lyric) {
+      if (!info?.length || info.length>256) return;
+      // Unknown sections are opaque. Only a standalone, unambiguous lyrics
+      // section identifier can be repaired without dropping native fields.
+      let infoFields, sectionId;
+      try { infoFields=fields(info); sectionId=word(infoFields,1); } catch { return; }
+      if (sectionId!==LYRICS_SECTION) return;
+      if (other || infoFields.length!==1 || slot) error();
+      slot=[start,stop];
+      return;
+    }
     if (other || slot) error();
     if (lyric.length && !(lyric.length===2 && lyric[0]===10 && lyric[1]===0)) existing=true;
     if (info?.length && !existing) {
@@ -960,7 +1003,8 @@ function loadCache(ctx, scope) {
     }
     if (scope.translations) return key === translationSet || key.startsWith(linePrefix);
     if (scope.translate === false && /^(?:translations:v1:|translation:)/.test(key)) return false;
-    return key.endsWith(trackSuffix) || key.startsWith("source-order:v1:") || key.startsWith(linePrefix);
+    return key.endsWith(trackSuffix) || key.startsWith("source-order:v1:") || key.startsWith(linePrefix) ||
+      key==="catalog-artists:v1:zh-CN";
   }
   function overhead() { return JSON.stringify(indexed ? {sizes:[],entries:[],cooldowns} : {entries:[],cooldowns}).length; }
   function mergeCooldowns(value) {
@@ -1380,6 +1424,8 @@ function artistKey(key) {
     case "silencewang": return "汪苏泷";
     case "jaychou": return "周杰伦";
     case "cindyyen": return "袁咏琳";
+    case "feiyuching":
+    case "yuchingfei": return "费玉清";
     case "stefaniesun":
     case "yanzisun": return "孙燕姿";
     default: return key;
@@ -1412,24 +1458,84 @@ function matches(meta, candidate) {
     sourceArtistsMatch(meta,candidate.artists) &&
     Number.isFinite(candidate.duration) && Math.abs(meta.duration - candidate.duration) <= 2;
 }
+// A concert release can put "Live" in the album only. Never strip recording
+// qualifiers for ordinary matching. Accept just a generic live suffix, with
+// independent proof of the specific performance and all credited artists.
+function concertMatch(meta,candidate) {
+  const concert = /(?:\b(?:live|concert|tour)\b|演唱会|演唱會|现场|現場|ライブ|ライヴ|라이브)/iu;
+  const album=meta.album,otherAlbum=clean(candidate.album);
+  if (!concert.test(otherAlbum) || otherAlbum.length>512 || album && !concert.test(album) ||
+      Math.abs(meta.duration-candidate.duration)>1) return false;
+  const qualifier=/(?:\s*\((?:live(?: version)?|现场(?:版)?|現場(?:版)?|ライブ|ライヴ|라이브)\)|\s+[-–—]\s+(?:live|现场版|現場版|ライブ|라이브))$/iu;
+  const target=meta.title,other=recordingTitle(candidate.title).normalize("NFKC");
+  const title=target.replace(qualifier,""),candidateTitle=other.replace(qualifier,"");
+  if (target===title && other===candidateTitle || !clean(title) || alternateVersion(title) ||
+      alternateVersion(candidateTitle) || metadataNormal(title)!==metadataNormal(candidateTitle)) return false;
+  if (/remix|remaster|demo|karaoke|instrumental|cover|acoustic|伴奏|翻唱|混音|重制|重製|不插电|不插電|リミックス|カバー|리믹스|커버/iu.test(album+" "+otherAlbum)) return false;
+  const key=metadataNormal(otherAlbum);
+  if (album) {
+    const expected=meta.albumKey;
+    if (/^(?:live|concert|tour|演唱会|现场|ライブ|ライヴ|라이브)$/.test(expected)) return false;
+    if (expected===key) return true;
+    // Some catalogs omit a billing artist before the dated tour title.
+    // Do not discard dates, locations or any other album text.
+    const shorter=expected.length<key.length?expected:key;
+    const longer=expected.length<key.length?key:expected;
+    return /(?:19|20)\d{2}/.test(shorter) && meta.artists.some(name=>{
+      const credit=metadataArtist(name);
+      return credit.length>=2 && longer===credit+shorter;
+    });
+  }
+  // Spotify's public embed omits the album. Rounded seconds by themselves
+  // cannot identify a live recording. Require a dated concert, a full Spotify
+  // release date, exact millisecond runtime and a corroborating release date.
+  // Catalog dates can differ by one calendar day across publishing regions.
+  // Return null for a plausible but unverified competing edition. A provider
+  // reporting only seconds must not win by silently discarding this edition.
+  if (other===candidateTitle || !Number.isSafeInteger(candidate.durationMs) ||
+      candidate.durationMs!==Math.round(meta.duration*1000) || candidate.durationMs%1000===0 ||
+      !Number.isSafeInteger(meta.releaseDay) || !Number.isSafeInteger(candidate.publishedMs) ||
+      candidate.publishedMs<=0 || Math.abs(Math.floor((candidate.publishedMs+28800000)/86400000)-meta.releaseDay)>1) return null;
+  const years=key.match(/(?:19|20)\d{2}/g);
+  const year=new Date(meta.releaseDay*86400000).getUTCFullYear();
+  return years?.length===1 && (Number(years[0])===year || Number(years[0])===year-1) ? true : null;
+}
 function sourceCandidates(meta, records, metadataOf, options) {
-  const exact = [], equivalent = [];
+  const exact = [], equivalent = [], concerts = [];
   const referenceArtists = meta.artists;
-  const title = metadataNormal(recordingTitle(meta.title)), singer = JSON.stringify(artists(referenceArtists));
+  const label = recordingTitle(meta.title), title = metadataNormal(label), singer = JSON.stringify(artists(referenceArtists));
   const album = clean(meta.album), albumKey = metadataNormal(album), duration = meta.duration;
-  const canRelax = title && singer !== "[]" && !alternateVersion(album);
+  const special=alternateVersion(album);
+  const canRelax = title && singer !== "[]" && !special;
+  const releaseDay = meta.releaseDay;
+  const edition = special || !album
+    ? {title:label.normalize("NFKC"),album,albumKey,duration,artists:referenceArtists,releaseDay} : null;
+  let preciseAlternative=false,possibleConcert=false;
   for (const record of records) {
     if (!goodObject(record)) continue;
     let candidate; try { candidate = metadataOf(record); } catch { continue; }
-    if (!sourceTitleMatches(meta,candidate.title,title) || !Number.isFinite(candidate.duration) ||
-      !(Math.abs(duration - candidate.duration) <= 2)) continue;
+    if (!Number.isFinite(candidate.duration) || !(Math.abs(duration - candidate.duration) <= 2)) continue;
+    const sameTitle=sourceTitleMatches(meta,candidate.title,title);
+    const sameAlbum=album && sameTitle && albumKey===metadataNormal(candidate.album);
+    const live=edition && !sameAlbum ? concertMatch(edition,candidate) : false;
+    if (!sameTitle && live===false) continue;
     if (!sourceArtistsMatch(meta,candidate.artists,singer,referenceArtists) && !options?.matchArtistAliases?.(meta,record)) continue;
-    if (album && albumKey === metadataNormal(candidate.album)) exact.push(record);
-    else if (canRelax && Math.abs(duration - candidate.duration) <= 1 && !alternateVersion(candidate.album)) equivalent.push(record);
+    if (live===null) possibleConcert=true;
+    else if (live) concerts.push(record);
+    else if (sameAlbum) exact.push(record);
+    else if (canRelax && Math.abs(duration - candidate.duration) <= 1 && !alternateVersion(candidate.album)) {
+      if (duration===candidate.duration) preciseAlternative=true;
+      equivalent.push(record);
+    }
   }
   // A single/compilation/localized album name can differ for the same recording.
   // Only a unique title+artist+duration candidate may relax album equality.
   if (exact.length) return exact;
+  if (concerts.length) {
+    if (!album && preciseAlternative) return [];
+    return concerts.length===1 ? concerts : [];
+  }
+  if (possibleConcert) return [];
   if (equivalent.length === 1) return equivalent;
   // A provider may supply additional recording evidence for duplicates on
   // compilations. Every equivalent candidate must agree, not just the top two.
@@ -1735,7 +1841,8 @@ function sameNeteaseRecording(meta,a,b) {
 async function neteaseCandidates(ctx,meta,state,headers) {
   const data = await json(ctx,"https://music.163.com/api/cloudsearch/pc",state,{headers,body:query({s:sourceSearch(meta),type:1,limit:15,offset:0})});
   if(data.code!==200||!Array.isArray(data.result?.songs))throw new Error("netease-format");
-  const songs = sourceCandidates(meta,data.result.songs,s=>({title:s.name,artists:s.ar.map(a=>a.name),album:s.al?.name,duration:s.dt/1000}),
+  const songs = sourceCandidates(meta,data.result.songs,s=>({title:s.name,artists:s.ar.map(a=>a.name),album:s.al?.name,duration:s.dt/1000,
+      durationMs:s.dt,publishedMs:s.publishTime}),
     {matchArtistAliases:neteaseArtistAliasesMatch,sameEvidence:(a,b)=>sameNeteaseRecording(meta,a,b)});
   // Two different artists may register the same alias, even on releases
   // with identical titles, albums and durations. Require one credited roster.
@@ -2000,9 +2107,14 @@ async function backup(ctx, meta, state, timedOnly = false) {
   state.catalogBudget = null;
   const lookupDeadline = Math.min(state.deadline - 1200,Date.now() + 7000);
   const localeKey = ctx.catalogLanguage && "catalog:"+ctx.catalogLanguage+":"+meta.id;
-  const savedLocale = localeKey && localizedSearchMetadata(meta,state.cache.get(localeKey));
-  let searchMeta = savedLocale || meta;
-  let needsLocale = Boolean(localeKey && !savedLocale);
+  const storedLocale = localeKey && state.cache.get(localeKey);
+  const savedLocale = localeKey && localizedSearchMetadata(meta,storedLocale);
+  // Upgrade a pre-release-date cache only on an actual miss. Null marks an
+  // already checked embed with no usable date, preventing repeat lookups.
+  const refreshDate = savedLocale && !meta.album && !Number.isSafeInteger(meta.releaseDay) &&
+    !Object.hasOwn(storedLocale,"releaseDay") && !state.readSpotifyEmbed;
+  let searchMeta = savedLocale || (ctx.catalogLanguage==="zh-CN" && catalogCredits(state.cache,meta,false)) || meta;
+  let needsLocale = Boolean(localeKey && (!savedLocale || refreshDate));
   async function loadLocale() {
     if (!needsLocale) return searchMeta;
     needsLocale = false;
@@ -2015,7 +2127,8 @@ async function backup(ctx, meta, state, timedOnly = false) {
       const verified = localizedSearchMetadata(meta,local);
       if (verified) {
         searchMeta = verified;
-        state.cache.put(localeKey,local,86400000);
+        if (ctx.catalogLanguage==="zh-CN") catalogCredits(state.cache,local,true);
+        state.cache.put(localeKey,{...local,releaseDay:local.releaseDay??null},86400000);
       } else state.localeUnavailable = true;
     }
     catch (error) {
@@ -2045,7 +2158,7 @@ async function backup(ctx, meta, state, timedOnly = false) {
       // Chinese credit only needs on-device character conversion.
       const domestic = domesticLookup(provider);
       if (domestic && needsLocale && sourceBudget.requests + eligible.length-i < SOURCE_REQUEST_LIMIT &&
-          (!chineseLabel(searchMeta.title) || searchMeta.artists.some(name => !chineseLabel(domesticArtist(name))))) {
+          (refreshDate || !chineseLabel(searchMeta.title) || searchMeta.artists.some(name => !chineseLabel(domesticArtist(name))))) {
         await loadLocale();
       }
       // Reserve time for the remaining sources; a slow first source must not
@@ -2159,11 +2272,14 @@ function cacheMetadata(state, parsed,rememberAvailability=true) {
   const key = "meta:" + parsed.meta.id, old = state.cache.get(key), next = parsed.meta;
   const compatible = old && old.id === next.id && old.title === next.title && old.duration === next.duration &&
     (!next.album || !old.album || old.album===next.album) && (!next.isrc || !old.isrc || old.isrc===next.isrc) &&
+    (!next.artistGids || !old.artistGids || JSON.stringify(next.artistGids)===JSON.stringify(old.artistGids)) &&
     Array.isArray(old.artists) && old.artists.length === next.artists.length && old.artists.every((name,i) => name === next.artists[i]);
   if (!compatible) state.cache.put(key,next);
-  else if (next.album && !old.album || next.isrc && !old.isrc) {
+  else if (next.album && !old.album || next.isrc && !old.isrc || next.artistGids && !old.artistGids) {
     const merged={...next,album:next.album || old.album || ""};
     if (!merged.isrc && old.isrc) merged.isrc=old.isrc;
+    if (!merged.artistGids && old.artistGids) merged.artistGids=old.artistGids;
+    if (Number.isSafeInteger(old.releaseDay) && !Number.isSafeInteger(merged.releaseDay)) merged.releaseDay=old.releaseDay;
     state.cache.put(key,merged);
   }
   const available = "availability:" + next.id;
@@ -2210,6 +2326,17 @@ async function publicTrackIdentity(ctx,id,state) {
   const entity = embedEntity(response.text,id);
   if (!entity || !Array.isArray(entity.artists) || !entity.artists.length || entity.artists.length>32 || typeof entity.duration !== "number") throw new Error("embed-metadata");
   const meta = {id,title:clean(entity.title||entity.name),album:"",artists:entity.artists.map(a=>clean(a?.name)),duration:entity.duration/1000};
+  if (ctx.catalogLanguage==="zh-CN" && entity.artists.length<=8) {
+    try {
+      const ids=entity.artists.map(a=>base62Hex(/^spotify:artist:([0-9A-Za-z]{22})$/.exec(a?.uri)?.[1]));
+      if (new Set(ids).size===ids.length && ids.every(id=>!/^0+$/.test(id))) meta.artistGids=ids;
+    } catch { /* Optional artist URIs never invalidate a known recording. */ }
+  }
+  const date=entity.releaseDate?.isoString;
+  if (typeof date==="string" && /^(?:19|20)\d\d-\d\d-\d\dT00:00:00Z$/.test(date)) {
+    const ms=Date.parse(date);
+    if (Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===date.slice(0,10)) meta.releaseDay=ms/86400000;
+  }
   const isrc = catalogISRC(entity.external_ids?.isrc ?? entity.isrc);
   if (isrc) meta.isrc = isrc;
   if (!meta.title || meta.title.length>1024 || meta.artists.some(n=>!n||n.length>256) || !Number.isFinite(meta.duration) || meta.duration<=0 || meta.duration>86400) throw new Error("embed-metadata");
@@ -2222,9 +2349,44 @@ async function publicTrackIdentity(ctx,id,state) {
 async function publicMetadata(ctx,id,state) {
   state.readSpotifyEmbed = true;
   const meta = await publicTrackIdentity(ctx,id,state);
-  if (ctx.catalogLanguage) state.cache.put("catalog:"+ctx.catalogLanguage+":"+id,meta,86400000);
+  if (ctx.catalogLanguage==="zh-CN") catalogCredits(state.cache,meta,true);
+  if (ctx.catalogLanguage) state.cache.put("catalog:"+ctx.catalogLanguage+":"+id,{...meta,releaseDay:meta.releaseDay??null},86400000);
   cacheMetadata(state,{meta,hasLyrics:null});
   return meta;
+}
+// Index only a verified, public Spotify artist URI and its own label. Reuse
+// it on other tracks by GID, never by the singer's position or a similar name.
+// This small table shares the existing cache budget and adds no HTTP calls.
+function catalogCredits(cache,meta,remember) {
+  const ids=meta.artistGids;
+  if (!Array.isArray(ids) || ids.length!==meta.artists.length || !ids.length || ids.length>8 ||
+      new Set(ids).size!==ids.length || !ids.every(id=>typeof id==="string" && /^[0-9a-f]{32}$/.test(id) && !/^0+$/.test(id))) return;
+  if (!remember && (!chineseLabel(meta.title) || meta.artists.every(name=>chineseLabel(domesticArtist(name))))) return;
+  const key="catalog-artists:v1:zh-CN", rows=cache.get(key), now=Date.now(), expires=now+86400000;
+  const valid=name=>typeof name==="string" && name.length<=64 && chineseLabel(name) &&
+    /^[\p{Script=Han}\p{M}·・\s]+$/u.test(name) && !/[\u0000-\u001f]/.test(name);
+  const known=new Map();
+  if (Array.isArray(rows) && rows.length<=16) for (const row of rows) {
+    if (!Array.isArray(row) || row.length!==3 || typeof row[0]!=="string" || !/^[0-9a-f]{32}$/.test(row[0]) ||
+        !valid(row[1]) || !Number.isSafeInteger(row[2]) || row[2]<=now || row[2]>expires) continue;
+    if (known.has(row[0])) return;
+    known.set(row[0],row);
+  }
+  if (remember) {
+    let changed=false;
+    ids.forEach((id,i)=>{
+      const name=meta.artists[i];
+      if (!valid(name)) return;
+      changed=true;
+      known.delete(id);
+      known.set(id,[id,name,expires]);
+    });
+    if (changed) cache.put(key,[...known.values()].slice(-16),86400000);
+    return;
+  }
+  const names=ids.map((id,i)=>chineseLabel(domesticArtist(meta.artists[i])) ? meta.artists[i] : known.get(id)?.[1]);
+  if (!names.every(Boolean) || new Set(names.map(metadataArtist)).size!==ids.length) return;
+  return localizedSearchMetadata(meta,{...meta,artists:names});
 }
 // Spotify can localize the title and the entire artist credit independently of
 // the lyrics language. Join the two official views by track ID, never by spelling.
@@ -2233,6 +2395,11 @@ function localizedSearchMetadata(meta,local) {
       meta.isrc && local.isrc && meta.isrc !== local.isrc || !Array.isArray(local.artists) ||
       local.artists.length !== meta.artists.length || !local.artists.every(name => typeof name === "string" && name.trim() && name.length <= 256) ||
       typeof local.title !== "string" || !local.title.trim() || local.title.length>1024 || !compatibleTitleAlias(meta.title,local.title)) return null;
+  if (meta.artistGids && local.artistGids && (!Array.isArray(local.artistGids) || !Array.isArray(meta.artistGids) ||
+      meta.artistGids.length!==meta.artists.length || local.artistGids.length!==meta.artistGids.length ||
+      !meta.artistGids.every(id=>local.artistGids.includes(id)))) return null;
+  if (!meta.album && !Number.isSafeInteger(meta.releaseDay) && Number.isSafeInteger(local.releaseDay) && meta.duration===local.duration)
+    meta={...meta,releaseDay:local.releaseDay};
   if (local.title === meta.title && local.artists.every((name,i)=>name===meta.artists[i])) return meta;
   return {...meta,title:local.title,artists:local.artists,display:{
     title:meta.title,titleKey:metadataNormal(recordingTitle(meta.title)),artists:meta.artists
@@ -2632,8 +2799,12 @@ export default async function(ctx) {
       return { headers: responseHeaders(ctx, card.format), body: card.add() };
     }
     if (extended) {
-      if (/json/i.test(header(ctx.response.headers, "Content-Type"))) { status(ctx, "已命中批量元数据，但当前 JSON 结构未适配；保留响应，等待播放器卡片请求。"); return unchanged(); }
-      const batch = extendedTracks(bytes);
+      const type=header(ctx.response.headers, "Content-Type");
+      let start=0;
+      while(start<bytes.length && (bytes[start]===32 || bytes[start]===9 || bytes[start]===10 || bytes[start]===13))start++;
+      const json=/json/i.test(type) || ctx.extendedJSON && (!type || /octet-stream/i.test(type)) && bytes[start]===123;
+      if (json && !ctx.extendedJSON) { status(ctx, "已命中批量元数据，但当前 JSON 结构未适配；保留响应，等待播放器卡片请求。"); return unchanged(); }
+      const batch = json ? ctx.extendedJSON(bytes) : extendedTracks(bytes,ctx.catalogLanguage==="zh-CN");
       // A large preload provides no reliable now-playing position. Prioritize
       // the first identities and avoid a second short-lived flag per track.
       // All valid tracks still get their entry flag, even outside the cache.
@@ -2644,11 +2815,11 @@ export default async function(ctx) {
       } else for (const record of batch.records) cacheMetadata(state, record);
       const selected = config.discover && config.provider !== "off" ? batch.records.filter(r => r.hasLyrics === false) : [];
       status(ctx, "批量元数据：缓存 " + batch.records.length + " 首歌曲信息；" + (selected.length ? "已将 " + selected.length + " 首无词歌曲的有词标记设为 true；等待客户端请求歌词。" : "未更改有词标记。"));
-      return selected.length ? { headers: responseHeaders(ctx, "protobuf"), body: batch.writeFlags(selected) } : unchanged();
+      return selected.length ? { headers: responseHeaders(ctx, json?"json":"protobuf"), body: batch.writeFlags(selected) } : unchanged();
     }
     if (metaURL) {
       if (/json/i.test(header(ctx.response.headers, "Content-Type"))) { status(ctx, "旧版元数据返回未适配的 JSON；保留响应。"); return unchanged(); }
-      const parsed = parseMetadata(bytes, metaURL[2]);
+      const parsed = parseMetadata(bytes, metaURL[2],false,ctx.catalogLanguage==="zh-CN");
       cacheMetadata(state, parsed);
       if (parsed.hasLyrics !== false || !config.discover || config.provider === "off") {
         status(ctx, "已缓存歌曲信息；" + (parsed.hasLyrics === true ? "Spotify 标记有词。" : !config.discover ? "无词发现已关闭，请在模块设置开启。" : "未修改有词标记。")); return unchanged();
@@ -2658,6 +2829,17 @@ export default async function(ctx) {
     }
     const contentType = header(ctx.response.headers, "Content-Type");
     let doc, generated = null;
+    if (code===404 && bytes.length) {
+      // Preserve an explicit access/error response even if the outer HTTP
+      // status is 404. An ordinary "track not found" can still use fallback.
+      let first=0;
+      while (first<bytes.length && [9,10,13,32].includes(bytes[first])) first++;
+      const envelope=bytes[first]===123?JSON.parse(text(bytes)):null;
+      const denial=envelope?.error;
+      const status=denial?.status ?? denial?.code ?? envelope?.status;
+      if (lyricAccessNotice(envelope) || lyricAccessNotice(envelope?.lyrics) || lyricAccessNotice(denial) ||
+          status!=null && Number(status)!==404 || envelope?.errors!=null) return unchanged();
+    }
     if (code === 200) {
       doc = parseDocument(bytes, contentType);
       if (doc.blocked) { status(ctx, "Spotify 返回账户权限提示，保留原响应。"); return unchanged(); }
@@ -2912,7 +3094,7 @@ async function handleLyricGate(ctx) {
 export { LYRICS_GATE_URL, nativeLyricGate };
 
 // Native playback models carry separate has_lyrics metadata from TRACK_V4.
-const PLAYER_ENTRY_URL = new RegExp("^https://(" + HOST + ")(?::443)?/(?:context-resolve/v1/spotify(?::|%3[aA])[^?#\\s/]{1,512}|connect-state/v1/devices/[0-9A-Za-z_-]{16,128})/?(?:\\?.*)?$");
+const PLAYER_ENTRY_URL = new RegExp("^https://(" + HOST + ")(?::443)?/(?:context-resolve/v1/(?:spotify(?::|%3[aA])[^?#\\s/]{1,512}|autoplay)|connect-state/v1/devices/[0-9A-Za-z_-]{16,128})/?(?:\\?.*)?$");
 function playerEntryWire(bytes, connect) {
   let changed=0,visited=0;
   function wordAt(body,number) {
@@ -3002,14 +3184,21 @@ function playerEntryJSON(bytes, connect) {
         const key=string(object); space(); if(source.charCodeAt(at++)!==58)throw new Error("player-json-colon");
         let child=0, capture=false, bit=0;
         if ((kind===ROOT&&!connect||kind===TRACK)&&key==="uri") {capture=true;bit=1;}
-        else if(kind===ROOT&&connect&&key==="player_state"){child=STATE;bit=2;}
+        // ProtoJSON may use either the schema name or its lowerCamelCase
+        // spelling. Share the duplicate bit so ambiguous aliases fail closed.
+        else if(kind===ROOT&&connect&&(key==="player_state"||key==="playerState")){child=STATE;bit=2;}
         else if(kind===ROOT&&!connect&&key==="pages"){child=PAGES;bit=2;}
         else if(kind===STATE&&key==="track"){child=TRACK;bit=1;}
-        else if(kind===STATE&&key==="prev_tracks"){child=TRACKS;bit=2;}
-        else if(kind===STATE&&key==="next_tracks"){child=TRACKS;bit=4;}
+        else if(kind===STATE&&(key==="prev_tracks"||key==="prevTracks")){child=TRACKS;bit=2;}
+        else if(kind===STATE&&(key==="next_tracks"||key==="nextTracks")){child=TRACKS;bit=4;}
         else if(kind===PAGE&&key==="tracks"){child=TRACKS;bit=1;}
         else if(kind===TRACK&&key==="metadata"){child=META;bit=2;hasMetadata=true;}
         else if(kind===META&&key==="has_lyrics"){capture=true;bit=1;hasFlag=true;}
+        // Never update a restricted/error envelope. Leave ordinary opaque
+        // objects alone, including the unrelated keys in the metadata map.
+        if(object && kind!==META && (key==="error" || key==="errors" || key==="contentAccessStatus" ||
+            key==="content_access_status" || key==="showUpsell" || key==="show_upsell" ||
+            kind===TRACK && (key==="restriction" || key==="restrictions"))) throw new Error("player-restricted");
         // Duplicate control fields are ambiguous; preserve the original body.
         if(bit && seen&bit)throw new Error("player-json-duplicate");seen|=bit;
         space();const valueBegin=at,value=scan(child,depth+1,capture);
@@ -3057,13 +3246,23 @@ function playerEntryJSON(bytes, connect) {
 async function handlePlayerEntry(ctx) {
   let config;try {config=settings(ctx.env);}catch{return;}
   if(!config.discover||config.provider==="off")return;
+  const url=str(ctx.request.url);
+  const autoplay=/\/context-resolve\/v1\/autoplay\/?(?:\?|$)/.test(url);
+  if(autoplay && ctx.request.method!=="POST")return;
   if(!ctx.response){const h=ctx.request.headers;h.delete("If-None-Match");h.delete("If-Modified-Since");h.set("Accept-Encoding","identity");h.set("Cache-Control","no-cache");return {headers:h};}
   if(ctx.response.status!==200||header(ctx.response.headers,MARKER))return;
   if(Number(header(ctx.response.headers,"Content-Length"))>PLAYER_LIMIT)return;
   let bytes;try{bytes=await readBody(ctx.response,PLAYER_LIMIT);}catch{return;}
   if(bytes.length>PLAYER_LIMIT)return {body:bytes};
   try {
-    const connect=str(ctx.request.url).includes("/connect-state/"),type=header(ctx.response.headers,"Content-Type"),format=/json/i.test(type)?"json":"protobuf";
+    const connect=/^https:\/\/[^/]+\/connect-state\//.test(url),type=header(ctx.response.headers,"Content-Type");
+    // Context responses can be JSON even when a protobuf request was sent.
+    // Sniff only untyped / binary content, then require the complete schema.
+    let at=0;
+    while(at<bytes.length && (bytes[at]===32||bytes[at]===9||bytes[at]===10||bytes[at]===13))at++;
+    const json=/json/i.test(type) || (!type||/octet-stream/i.test(type)) && bytes[at]===123;
+    if(autoplay && !json)return;
+    const format=json?"json":"protobuf";
     if(format==="protobuf"&&!/protobuf|octet-stream/i.test(type))return {body:bytes};
     const result=format==="json"?playerEntryJSON(bytes,connect):playerEntryWire(bytes,connect);
     status(ctx,"播放器曲目元数据：识别 "+result.visited+" 首，更新 "+result.changed+" 个歌词标记。");

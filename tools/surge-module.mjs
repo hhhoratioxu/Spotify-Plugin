@@ -2,12 +2,13 @@ import {copyFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {runtimeURL,verifyRuntimeArtifacts} from './runtime-release.mjs';
+import {surgeVersion} from '../src/surge-status.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const runtimeDir='Surge/script/';
 const localPath='script/SpotifyLyricsSurge6/';
 const names={request:'SpotifyLyrics.Request.js',lyrics:'SpotifyLyrics.js',entry:'SpotifyLyrics.Entry.js'};
-export const surgeVersion='2026.12.31';
+export {surgeVersion};
 const settings={
   TRANSLATION_ENABLED:{value:'true',label:'歌词翻译',help:'翻译非中文歌词，保留中文原词。'},
   TARGET_LANGUAGE:{value:'zh-CN',label:'翻译语言',help:'zh-CN 简体中文、zh-TW 繁体中文、en 英文、ja 日文、ko 韩文。'},
@@ -21,7 +22,7 @@ const settings={
   FETCH_ARTWORK_COLOR:{value:'true',label:'读取封面配色',help:'缺少配色时联网取色。关闭后使用已缓存配色或中性灰。'},
   MEMORY_MODE:{value:'standard',label:'缓存容量',help:'standard 最多 128 条、64,000 字符，compact 最多 64 条、32,000 字符。'},
   PREFERRED_SOURCE:{value:'auto',label:'优先歌词源',help:'备用歌词源设为 auto 时，可填写一个来源代码优先查询，其他来源继续尝试。'},
-  LOOKUP_LOG:{value:'false',label:'补词日志',help:'设为 true 后可查看卡片请求、入口处理、歌词响应和各来源结果。默认关闭，插件不记录歌名、歌词、网址或凭据。'},
+  LOOKUP_LOG:{value:'false',label:'补词日志',help:'排查时设为 true，切歌后在策略页刷新 SpotifyLyrics 面板，可查看最近 3 分钟的处理状态。默认关闭，不记录歌名、歌词、网址或凭据。'},
 };
 export const surgeDefaults=Object.fromEntries(Object.entries(settings).map(([name,{value}])=>[name,value]));
 const overview=[
@@ -30,9 +31,11 @@ const overview=[
   '2. 歌词翻译。中文原词保留，其他语言可翻译。',
   '3. 手机正文限量。过大的响应由 Spotify 原样接收。',
   '4. Mac 逐行双语。在可兼容的歌词中同时显示原词和译文。',
-  '5. 歌词入口。补全空白卡片，保留已有歌词入口。可在补词日志中查看处理结果。',
+  '5. 歌词入口。识别播放列表和自动续播，补全空白卡片，保留已有歌词入口。',
+  '6. 版本识别。用完整艺人署名、演唱会专辑和时长区分现场与录音室版本。',
+  '7. 状态面板。在策略页点刷新，查看脚本和 HTTPS 解密开关。排查时开启补词日志。',
   '使用时需开启 Surge 的 HTTPS 解密。',
-  '更新于 2026-12-31 09:01:51（UTC+8）。',
+  '更新于 2026-12-31 12:30:21（UTC+8）。',
 ].join('　');
 
 const host=String.raw`^https://(?:spclient\.wg|[a-z0-9-]+-spclient)\.spotify\.com(?::443)?/`;
@@ -41,7 +44,8 @@ const track=String.raw`metadata/4/track/[0-9a-f]{32}`;
 const scroll=String.raw`scrollsita/v1/scroll/spotify(?::|%3[aA])track(?::|%3[aA])[0-9A-Za-z]{22}/?`;
 const batch=String.raw`extended-metadata/v0/extended-metadata/?`;
 const startup=[String.raw`user-customization-service/v1/customize/?`,String.raw`bootstrap/v1/bootstrap/?`,String.raw`v1/customize/?`];
-const playback=[String.raw`context-resolve/v1/spotify(?::|%3[aA])[^?#\s/]+/?`,String.raw`connect-state/v1/devices/[0-9A-Za-z_-]{16}[0-9A-Za-z_-]*/?`];
+const context=String.raw`context-resolve/v1/(?:spotify(?::|%3[aA])[^?#\s/]+|autoplay)/?`;
+const state=String.raw`connect-state/v1/devices/[0-9A-Za-z_-]{16}[0-9A-Za-z_-]*/?`;
 const pattern=paths=>host+'(?:'+paths.join('|')+String.raw`)(?:\?.*)?$`;
 
 export function createSurgeModule(scriptPath=name=>runtimeURL(runtimeDir+name)) {
@@ -51,7 +55,7 @@ export function createSurgeModule(scriptPath=name=>runtimeURL(runtimeDir+name)) 
   const help=Object.entries(settings).map(([name,{value,label,help}],index)=>
     `${index+1}. ${label}（${name}，默认 ${value}）${help}`);
   const response=(tag,paths,script,size,timeout,platform)=>
-    `VerseLyrics-${tag} = type=http-response,pattern=${pattern(paths)},script-path=${scriptPath(script)},requires-body=true,binary-body-mode=true,max-size=${size},timeout=${timeout},argument="${args}",engine=webview #!${platform}-ONLY`;
+    `SpotifyLyrics-${tag} = type=http-response,pattern=${pattern(paths)},script-path=${scriptPath(script)},requires-body=true,binary-body-mode=true,max-size=${size},timeout=${timeout},argument="${args}",engine=webview #!${platform}-ONLY`;
   return [
     '#!name=SpotifyLyrics',
     '#!desc='+overview,
@@ -63,13 +67,18 @@ export function createSurgeModule(scriptPath=name=>runtimeURL(runtimeDir+name)) 
     '#!arguments-desc='+['true 表示开启，false 表示关闭。',...help].join('　'),
     '',
     '[Script]',
-    `VerseLyrics-Request = type=http-request,pattern=${pattern([lyrics,track,scroll,batch,...startup])},script-path=${scriptPath(names.request)},timeout=3,argument="${args}",engine=jsc`,
+    `SpotifyLyrics-Request = type=http-request,pattern=${pattern([lyrics,track,scroll,batch,...startup,context,state])},script-path=${scriptPath(names.request)},timeout=3,argument="${args}",engine=jsc`,
     response('iOS-Lyrics',[lyrics],names.lyrics,64000,12,'IOS'),
     response('iOS-Track',[track,scroll],names.entry,64000,3,'IOS'),
-    response('iOS-Batch',[batch],names.entry,98304,3,'IOS'),
-    response('iOS-Startup',[...startup,...playback],names.entry,32000,3,'IOS'),
+    response('iOS-Batch',[batch,context],names.entry,98304,3,'IOS'),
+    response('iOS-Startup',[...startup,state],names.entry,32000,3,'IOS'),
     response('Mac-Lyrics',[lyrics],names.lyrics,262144,12,'MACOS'),
-    response('Mac-Entry',[track,scroll,batch,...startup,...playback],names.entry,131072,3,'MACOS'),
+    response('Mac-Entry',[track,scroll,batch,...startup,context,state],names.entry,131072,3,'MACOS'),
+    '',
+    `SpotifyLyrics-Status = type=generic,script-path=${scriptPath(names.request)},timeout=3,argument="${args}",engine=jsc`,
+    '',
+    '[Panel]',
+    `SpotifyLyrics = title="SpotifyLyrics · ${surgeVersion}",content="点刷新，检查本机脚本和 HTTPS 解密开关。",style=info,script-name=SpotifyLyrics-Status`,
     '',
     '[MITM]',
     'hostname = %APPEND% spclient.wg.spotify.com, *-spclient.spotify.com',
@@ -93,6 +102,7 @@ export function writeLocalSurgePackage(directory=join(root,'build/surge6/Spotify
     '',
     '将 SpotifyLyrics.sgmodule 与 script 文件夹放到 Surge 当前配置文件的目录，保留 script/SpotifyLyricsSurge6/ 结构。',
     '启用模块 SpotifyLyrics。使用已信任的 Surge CA 证书并开启 HTTPS 解密，再打开 Spotify。',
+    '没有卡片时，把 LOOKUP_LOG 设为 true。完全退出 Spotify 再打开并切歌。3 分钟内在 iPhone 的 Surge 策略页或 Mac 的 Panels 菜单刷新 SpotifyLyrics。面板可能含预加载歌曲。排查后关闭该选项并再刷新一次。',
     '模块内列出了每个设置的用途和默认值。TARGET_LANGUAGE 默认为 zh-CN，填 zh-TW 可显示繁体译文。',
     '',
   ].join('\n'));

@@ -4,6 +4,8 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {macMetadataEntry} from './mac-metadata.mjs';
 import {boundedJSON} from './bounded-json.mjs';
+import {surgeLogging,surgeNote,surgePanel,surgeVersion} from './surge-status.mjs';
+import {surgeTrackBatch} from './surge-tracks.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const core=read('./core/spotify-lyrics.js'),notice=read('./core/NOTICE-UNICODE.txt'),adapter=read('./native-adapter.js');
 const gitSHA=s=>createHash('sha1').update(`blob ${Buffer.byteLength(s)}\0`).update(s).digest('hex');
@@ -85,6 +87,10 @@ const nativeEntryAdapter = entryAdapter
 function trackMetadataAdapter(limit, rememberAvailable='false') {
   return nativeEntryAdapter.replace('const result = verseLyricsCore(ctx);', `
   ctx.scanCardJSON = boundedJSON;
+  if (CLIENT === "Surge") {
+    ctx.catalogLanguage="zh-CN";
+    ctx.extendedJSON=bytes=>surgeTrackBatch(text(bytes),boundedJSON,base62Hex,utf8);
+  }
   if (ctx.response?.status === 200) {
     const track = META_URL.test(ctx.request.url);
     const direct = track || SCROLL_URL.test(ctx.request.url);
@@ -93,9 +99,11 @@ function trackMetadataAdapter(limit, rememberAvailable='false') {
       if (header(ctx.response.headers, MARKER)) return nativeDone({});
       const patched = macMetadataEntry($request,{status:ctx.response.status,headers:$response.headers,body},ctx.env,{
         settings,utf8Size,utf8,text,scanJSON:boundedJSON,catalogISRC,rememberAvailable:${rememberAvailable},allowOmittedBase64Flag:CLIENT==="Surge",
-        remember({gid,title,album,artists,duration,isrc},hasLyrics) {
+        rememberArtistGids:CLIENT==="Surge",
+        remember({gid,title,album,artists,duration,isrc,artistGids},hasLyrics) {
           const cache=loadCache(ctx,{metadata:true});
           const meta={id:hexBase62(gid),title,album,artists,duration};
+          if (artistGids) meta.artistGids=artistGids;
           if (isrc) meta.isrc=isrc;
           cacheMetadata({cache},{meta,hasLyrics});
           cache.save();
@@ -109,34 +117,45 @@ function trackMetadataAdapter(limit, rememberAvailable='false') {
 }
 const loonEntryAdapter = trackMetadataAdapter('direct ? 64000 : 32000');
 const surgeIOS = 'typeof $environment !== "undefined" && $environment?.system === "iOS"';
+const surgeDiagnostics = `const surgeVersion=${JSON.stringify(surgeVersion)};
+${surgeLogging}
+${surgeNote}
+`;
+function surgeOptions(source) {
+  return source.replace('const allowed = [','const allowed = ["LOOKUP_LOG",')
+    .replace('if (typeof $argument !== "undefined") add($argument);',
+      'if (typeof $argument !== "undefined") add(typeof $argument === "string" ? $argument.trim().replace(/^"([^"]*)"$/, "$1") : $argument);');
+}
 // A phone can fail to request lyrics at all. Trace the lightweight request
 // and entry stages as well, with the same opt-in setting and no payload data.
 function surgeTrace(adapter, response) {
-  const traced=adapter.replace('const allowed = [','const allowed = ["LOOKUP_LOG",')
-    .replace('return env;', 'if (env.LOOKUP_LOG === "true") traceEnv=env; return env;')
+  const traced=surgeOptions(adapter)
+    .replace('return env;', 'if (surgeLogging(env.LOOKUP_LOG)) traceEnv=env; return env;')
     .replace('  $done(value || {});','  if (traceEnv) { try { traceStage(value); } catch {} }\n  $done(value || {});');
   if (!traced.includes('traceEnv=env') || !traced.includes('traceStage(value)')) throw Error('Missing Surge trace adapter');
-  return `
+  return surgeDiagnostics+`
 let traceEnv, traceCardPresent=false;
 function traceStage(value) {
   if (!$request?.url || header($request.headers, INTERNAL)) return;
   const url=$request.url;
   const card=SCROLL_URL.test(url);
-  const stage=card ? "歌词卡片" : META_URL.test(url) ? "单曲信息" : EXTENDED_URL.test(url) ? "批量曲目信息" :
-    LYRIC_URL.test(url) ? "歌词正文" : LYRICS_GATE_URL.test(url) ? "播放器配置" :
-    PLAYER_ENTRY_URL.test(url) ? "播放列表" : "";
-  if (!stage) return;
-  const prefix="[SpotifyLyrics] "+stage;
+  const key=card ? "c" : META_URL.test(url) ? "t" : EXTENDED_URL.test(url) ? "b" :
+    LYRIC_URL.test(url) ? "l" : LYRICS_GATE_URL.test(url) ? "g" :
+    PLAYER_ENTRY_URL.test(url) ? (url.split("?",1)[0].includes("/connect-state/") ? "a" : "p") : "";
+  if (!key) return;
+  const prefix="[SpotifyLyrics] "+({c:"歌词卡片",t:"单曲信息",b:"批量曲目信息",l:"歌词正文",g:"播放器配置",p:"播放列表",a:"播放状态"})[key];
   ${response ? `
   const code=nativeStatus($response?.statusCode ?? $response?.status);
-  const result=traceEnv.DISCOVER_MISSING==="false" || traceEnv.FALLBACK_PROVIDER==="off" ? "发现已关闭" :
-    value?.body ? (card ? "已补入入口" : "已更新入口") : traceCardPresent ? "已有入口" : "保留原响应";
+  const state=traceEnv.DISCOVER_MISSING==="false" || traceEnv.FALLBACK_PROVIDER==="off" ? "d" :
+    value?.body ? (card ? "i" : "k") : traceCardPresent ? "n" : "r";
+  surgeNote(key,state,code);
+  const result=({d:"发现已关闭",i:"已补入入口",k:"已更新入口",n:"已有入口",r:"保留原响应"})[state];
   console.log(prefix+" HTTP "+code+" "+result);` :
-    'console.log(prefix+"请求");'}
+    'surgeNote(key,"q"); console.log(prefix+"请求");'}
 }
 `+traced;
 }
-const surgeEntryAdapter = surgeTrace(trackMetadataAdapter(`(${surgeIOS}) ? (direct ? 64000 : EXTENDED_URL.test(ctx.request.url) ? 98304 : 32000) : PLAYER_LIMIT`,
+const surgeEntryAdapter = surgeTrace(trackMetadataAdapter(`(${surgeIOS}) ? (direct ? 64000 : EXTENDED_URL.test(ctx.request.url) || PLAYER_ENTRY_URL.test(ctx.request.url) && ctx.request.url.split("?",1)[0].includes("/context-resolve/") ? 98304 : 32000) : PLAYER_LIMIT`,
   'typeof $environment !== "undefined" && ($environment?.system === "macOS" || $environment?.system === "iOS")')
   .replace('if (ctx.response?.status === 200) {', `if (ctx.request.method && !["GET","POST","PUT"].includes(ctx.request.method)) return nativeDone({});
   if (traceEnv) ctx.cardPresent=()=>{traceCardPresent=true;};
@@ -170,10 +189,10 @@ for(const name of ['LYRICS_SECTION','META_URL','EXTENDED_URL','SCROLL_URL'])lyri
 // external JavaScript, background initialization or additional persistent data.
 const providerNames = ['conversionEqual','comparisonHan','hanTables','hanPlane0','hanPlane2','hanPlane3','hanVariant','foldHan','metadataNormal','base62Hex','hexBase62','parseMetadata','catalogISRC','extendedIdentity',
   'artistLabels','artists','metadataArtist','latinArtistName','asianArtistName','bilingualArtistPair','bilingualArtistNames','sameArtists','sameCreditGroups','sourceArtistsMatch','sourceArtistCredits','artistKey','sourceArtistName',
-  'recordingTitle','sourceTitleMatches','matches','sourceCandidates','alternateVersion','catalogVariant','chineseLabel','domesticArtist','domesticLookup','sourceSearch','lyricBase64',
+  'recordingTitle','sourceTitleMatches','matches','concertMatch','sourceCandidates','alternateVersion','catalogVariant','chineseLabel','domesticArtist','domesticLookup','sourceSearch','lyricBase64',
   'kugouCandidates','kugouLyrics','kuwoCandidates','kuwoLyrics','ovhCandidate','ovhLyrics','entities','lrc',
   'fallbackDoc','withSourceTranslation','simplifiedSourceLine','matchedCandidate','qqArtistName','qqCandidates','neteaseArtistAliasesMatch','sameNeteaseRecording','neteaseCandidates','sourceLyrics',
-  'sourceHintKey','sourceOrder','linkedSpotifyRecording','compatibleTitleAlias','verifiedRecordingCredits','recordingCredits','backup','spotifyHeaders','cacheMetadata','metadata','anonymousMetadata','publicMetadata','publicTrackIdentity','localizedSearchMetadata'];
+  'sourceHintKey','sourceOrder','linkedSpotifyRecording','compatibleTitleAlias','verifiedRecordingCredits','recordingCredits','backup','spotifyHeaders','cacheMetadata','metadata','anonymousMetadata','publicMetadata','publicTrackIdentity','catalogCredits','localizedSearchMetadata'];
 const extracted = extractFunctions(lyrics,providerNames);
 const providerDefinitions = extracted.definitions; lyrics = extracted.source;
 for (const name of ['metadata','backup','conversionEqual']) lyrics = lyrics.replaceAll(name+'(', 'lyricProviders().'+name+'(');
@@ -200,12 +219,15 @@ const loonLyricsAdapter = flowAdapter
   nativeDeadline = Date.now() + 12000;`)
   .replace('if (result.body !== undefined && ctx.response) {',
     'if (result.body !== undefined && ctx.response && ($response.body !== undefined || result.status === 200)) {');
-const surgeLyricsAdapter = flowAdapter
-  .replace('const allowed = [','const allowed = ["LOOKUP_LOG",')
+const surgeLyricsAdapter = surgeDiagnostics + 'let tracedStatus;\n' + surgeOptions(flowAdapter)
+  .replace('  $done(value || {});', `
+  if (tracedStatus !== undefined) surgeNote("l", value?.body && header(value.headers,MARKER) ? (value.status === 200 ? "f" : "k") : "r", tracedStatus);
+  $done(value || {});`)
   .replace('CLIENT === "Loon" ? {getText:', 'CLIENT === "Surge" ? {getText:')
   .replace('nativeDeadline = Date.now() + 12000;', `
   ctx.catalogLanguage = "zh-CN";
-  if (ctx.env.LOOKUP_LOG === "true") {
+  if (surgeLogging(ctx.env.LOOKUP_LOG) && LYRIC_URL.test(ctx.request.url) && !header(ctx.request.headers, INTERNAL)) {
+    tracedStatus = ctx.response?.status;
     ctx.lookupLog = message => { try { console.log("[SpotifyLyrics] " + message); } catch {} };
     ctx.lookupLog("歌词响应 HTTP " + ctx.response?.status);
   }
@@ -223,8 +245,24 @@ const surgeRequest = syncRequest
   .replace('headers.set("Accept-Encoding","identity");', '');
 const syncRequestAdapter=requestNativeAdapter.replace('else Promise.resolve(verseLyricsCore({request:{url:$request.url,headers:new NativeHeaders($request.headers)},env:nativeArguments()}))\n    .then(r=>nativeDone(r?.headers?{headers:r.headers.native()}:{}),()=>nativeDone({}));',
   'else { const r=verseLyricsCore({request:{url:$request.url,headers:new NativeHeaders($request.headers)},env:nativeArguments()}); nativeDone(r?.headers?{headers:r.headers.native()}:{}); }');
-const surgeRequestAdapter = surgeTrace(syncRequestAdapter.replace('|| (typeof $response',
-  '|| ($request.method && !["GET","POST","PUT"].includes($request.method)) || (typeof $response'),false);
+// A panel and the request hook share a pinned file. No HTTP feature query,
+// timer or panel storage read may run in the request path.
+const surgeRequestAdapter = surgeTrace(syncRequestAdapter
+  .replace('"DISCOVER_MISSING"];','"DISCOVER_MISSING","NETWORK_MODE"];')
+  .replace('|| (typeof $response',
+  '|| ($request.method && !["GET","POST","PUT"].includes($request.method)) || (typeof $response')
+  .replace('try {\n  if(typeof $request === "undefined"', `
+${surgePanel}
+try {
+  if ((typeof $request === "undefined" || !$request?.url) &&
+      ((typeof $input !== "undefined" && $input?.purpose === "panel") ||
+       (typeof $script !== "undefined" && $script?.name === "SpotifyLyrics-Status"))) {
+    let env = {}, valid = false;
+    try { env = nativeArguments(); valid = Boolean(settings(env)); } catch {}
+    traceEnv = undefined;
+    surgePanel(env,valid,nativeDone);
+  } else if(typeof $request === "undefined"`),false);
+if (!surgeRequestAdapter.includes('surgePanel(env,valid,nativeDone)')) throw Error('Missing Surge status panel');
 // A cold busy response must not instantiate the full lyric bundle merely to
 // discover the existing owner. Generate this small synchronous gate from the
 // same settings/cache/lease implementations; warm caches enter the full core.
@@ -232,8 +270,7 @@ const surgeRequestAdapter = surgeTrace(syncRequestAdapter.replace('|| (typeof $r
 // back ahead of admission. No eval, downloaded code, timers or extra HTTP.
 const admissionNames=['KEY','INTERNAL','MARKER','HOST','LYRIC_URL','LANGUAGES','SOURCES','str','truth'];
 const admissionDeclarations=admissionNames.map(n=>{const m=core.match(new RegExp('^const '+n+' = .+$','m'));if(!m)throw Error(n);return m[0];});
-const admissionAdapter=extractFunctions(adapter,['nativeArguments','nativeStatus']).definitions.join('\n')
-  .replace('const allowed = [','const allowed = ["LOOKUP_LOG",');
+const admissionAdapter=extractFunctions(adapter,['nativeArguments','nativeStatus']).definitions.join('\n');
 const admissionHeaders=adapter.slice(adapter.indexOf('class NativeHeaders'),adapter.indexOf('function nativeBytes'));
 const admissionStorage=adapter.slice(adapter.indexOf('const nativeStorage'),adapter.indexOf('async function nativeMain'));
 const admission=`(() => {
@@ -255,7 +292,8 @@ function nativeMemoryAdmission() {
   const network=networkLease(ctx,Date.now()+10000,true);
   if(!network.busy() || possibleCachedLyrics(ctx,lyric[2],config))return null;
   try { network.enter();network.release();return null; } catch { }
-  if(CLIENT==="Surge" && env.LOOKUP_LOG==="true") {
+  if(CLIENT==="Surge" && surgeLogging(env.LOOKUP_LOG)) {
+    surgeNote("l","u",code);
     try { console.log("[SpotifyLyrics] 歌词响应 HTTP "+code+" 已有查询进行中，保留原响应"); } catch {}
   }
   const headers=new NativeHeaders($response.headers);
@@ -279,7 +317,9 @@ async function save(path,body){
     body=result.code+'\n';
     if(/^(Surge|Loon|Shadowrocket|QuantumultX)\/script\/SpotifyLyrics\.js$/.test(path)) {
       const client=path.split('/')[0];
-      const gate=await minify('var nativeMemoryHandled='+admission.replace('__CLIENT__',client)+';',{module:false,compress:{passes:2},mangle:true,format:{comments:false}});
+      const admissionSource=client==='Surge' ? surgeOptions(admission).replace('const CLIENT=',surgeDiagnostics+'const CLIENT=') :
+        admission.replace('const allowed = [','const allowed = ["LOOKUP_LOG",');
+      const gate=await minify('var nativeMemoryHandled='+admissionSource.replace('__CLIENT__',client)+';',{module:false,compress:{passes:2},mangle:true,format:{comments:false}});
       if(!gate.code)throw Error('Empty native memory admission gate');
       body='/* VerseLyrics synchronous memory admission; shared core 3.2.2. */\n(() => {\n'+gate.code+'\nif (!nativeMemoryHandled) {\n'+body+'}\n})();\n';
     }
@@ -290,7 +330,8 @@ async function save(path,body){
 for(const client of ['Surge','Loon','Shadowrocket','QuantumultX']){
   const lyricsAdapter = {Loon:loonLyricsAdapter,Surge:surgeLyricsAdapter}[client] || flowAdapter;
   const responseAdapter = {Loon:loonEntryAdapter,Surge:surgeEntryAdapter}[client] || nativeEntryAdapter;
-  const entryCodec = responseAdapter === nativeEntryAdapter ? '' : macMetadataEntry.toString()+'\n'+boundedJSON.toString();
+  const entryCodec = responseAdapter === nativeEntryAdapter ? '' : macMetadataEntry.toString()+'\n'+boundedJSON.toString()+
+    (client==='Surge'?'\n'+surgeTrackBatch.toString():'');
   const lyricsSource=client==='Surge'?surgeLyrics:nativeLyrics;
   await save(client+'/script/SpotifyLyrics.js',`/* VerseLyrics ${client} adapter 18; core 3.2.2.\n * Original host bridge. No external JavaScript runtime.\n */\n/*\n${notice}*/\n(() => {\n"use strict";\n${runner}\n${localUntilIO(lyricsSource,["verseLyricsCore","translate","fallbackPalette"])}\n${localUntilIO(lyricsAdapter.replace('__CLIENT__',client),["nativeMain"])}\n})();\n`);
   await save(client+'/script/SpotifyLyrics.Entry.js',`/* VerseLyrics ${client} lightweight entry 3.2.2. */\n(() => {\n"use strict";\n${strip(nativeEntry)}${entryCodec ? '\n'+entryCodec : ''}\n${responseAdapter.replace('__CLIENT__',client)}\n})();\n`);

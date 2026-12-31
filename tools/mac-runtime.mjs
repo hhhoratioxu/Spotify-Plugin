@@ -29,7 +29,9 @@ export function surgeLyricsRuntime(lyrics) {
 if (typeof $request === "undefined" || ($request.method && $request.method !== "GET")) { hostDone({}); return; }
 const desktop = typeof $environment !== "undefined" && $environment?.system === "macOS";
 ${macTrackStorage.toString()}
-const $persistentStore = desktop ? macTrackStorage(hostStore,typeof $request === "undefined" ? null : $request?.url) : hostStore;
+const mobile = typeof $environment !== "undefined" && $environment?.system === "iOS";
+const mobileStatus = mobile && typeof $response !== "undefined" ? Number($response?.statusCode ?? $response?.status) || 0 : 0;
+const $persistentStore = desktop || mobile ? macTrackStorage(hostStore,$request?.url,mobile ? mobileStatus : undefined) : hostStore;
 const $done = desktop ? desktopOutput(hostDone) : hostDone;
 function desktopOutput(done) {
 ${candidateCodec(262144)}

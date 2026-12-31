@@ -74,6 +74,10 @@ export function macMetadataEntry(request, response, env, codec) {
     // A cache failure must never prevent returning the compatible response.
     try {
       const record = {gid:hex,title:doc.name,album:doc.album.name,artists:doc.artist.map(artist => artist.name),duration:doc.duration / 1000};
+      if (codec.rememberArtistGids && doc.artist.length<=8) {
+        const ids=doc.artist.map(artist=>artist.gid);
+        if (new Set(ids).size===ids.length && ids.every(id=>typeof id==='string' && /^[0-9a-f]{32}$/.test(id) && !/^0+$/.test(id))) record.artistGids=ids;
+      }
       if (codec.catalogISRC) {
         const codes = new Set();
         const named = codec.catalogISRC(doc.external_ids?.isrc);

@@ -105,7 +105,8 @@ for(const client of ['Loon','Surge','Mac'])for(const format of ['json','protobuf
   try {
     second=await nativeTranslation(client,{stage,body,format,store,track:sameTrack?id:other,sourceReply:()=>{throw Error('Duplicate pending transport');}});
     assert.equal(finished,false);assert.deepEqual(second.bytes,body);assert.equal(second.calls.length,0);assert.equal(second.done,1);
-    const owners=JSON.parse(store.get(ownerKey));assert.equal(owners.length,1);assert.equal(owners[0].retired===true,!sameTrack);
+    const owners=JSON.parse(store.get(ownerKey));assert.equal(owners.length,1);
+    assert.equal(owners[0].retired===true,!sameTrack && client==='Loon');
   }finally{settle({body:JSON.stringify(['紙燈照亮海面。','沿著安靜的岸邊走。'])});}
   const original=await first;
   assert.equal(original.calls.length,1);assert.equal(original.active,0);assert.equal(original.done,1);
@@ -131,4 +132,60 @@ for(const format of ['json','protobuf'])test(`Mac ${format}: another song can tr
   assert.equal(original.done,1);assert.equal(original.calls.length,1);
   assert.ok(original.bytes.includes(Buffer.from('紙燈照亮海面。')));
   assert.deepEqual(JSON.parse(store.get(macSlot)),[]);
+});
+
+test('Surge iOS: different 404s complete, an eight-way burst cannot evict them or duplicate a search',async()=>{
+  const store=new Map(),started=[],waiting=[],selected=[];
+  const env={FALLBACK_PROVIDER:'qq',TRANSLATION_ENABLED:false,FETCH_ARTWORK_COLOR:false,LOOKUP_LOG:true};
+  function lookup(number) {
+    const track=String(number).padStart(22,'0'),title='样本歌曲'+number;
+    let signal;
+    started[number]=new Promise(resolve=>{signal=resolve;});
+    return nativeTranslation('Surge',{stage,track,store,env,surgeSystem:'iOS',format:'protobuf',body:Buffer.alloc(0),status:404,
+      sourceReply:target=>{
+        if(target==='https://open.spotify.com/embed/track/'+track) {
+          const entity={id:track,uri:'spotify:track:'+track,type:'track',title,duration:180000,artists:[{name:'测试艺人'}]};
+          return new Promise(resolve=>{
+            waiting[number]=()=>resolve({body:'<script id="__NEXT_DATA__">'+JSON.stringify({props:{pageProps:{state:{data:{entity}}}}})+'</script>'});
+            signal();
+          });
+        }
+        if(target.includes('/soso/'))return {body:JSON.stringify({code:0,data:{song:{list:[
+          {songname:title,singer:[{name:'测试艺人',id:1}],songmid:'sample'+number,interval:180}]}}})};
+        if(target.includes('/lyric/')){
+          selected.push(new URL(target).searchParams.get('songmid'));
+          return {body:JSON.stringify({code:0,lyric:'[00:01.00]模拟第一行'+number+'\n[00:04.00]模拟第二行'+number})};
+        }
+        throw Error('unexpected network path');
+      }});
+  }
+  const a=lookup(1);await started[1];
+  const b=lookup(2);await Promise.race([started[2],b]);
+  try{
+    assert.ok(waiting[2],'second track never reached its own metadata lookup');
+    for(const number of [1,2,3,4,5,6]){
+      const busy=await lookup(number);
+      assert.equal(busy.calls.length,0);
+      assert.equal(busy.result.status,undefined);
+      assert.equal(busy.result.headers['Cache-Control'],'no-store');
+      assert.equal(busy.timers.length,0);
+    }
+    const active=JSON.parse(store.get(slot));
+    assert.deepEqual(active.map(r=>r.track),[id,other]);
+    assert.ok(active.every(r=>!r.retired));
+  }finally{waiting[2]?.();waiting[1]();}
+  const results=await Promise.all([a,b]);
+  assert.deepEqual(selected.sort(),['sample1','sample2']);
+  assert.deepEqual(JSON.parse(store.get(slot)),[]);
+  for(const [i,r] of results.entries()){
+    assert.equal(r.result.status,200);
+    assert.equal(r.done,1);
+    assert.equal(r.calls.length,3);
+    assert.equal(r.maxActive,1);
+    assert.equal(r.timers.length,0);
+    assert.deepEqual(parseDocument(r.bytes,'application/x-protobuf').words,['模拟第一行'+(i+1),'模拟第二行'+(i+1)]);
+    const warm=await lookup(i+1);
+    assert.equal(warm.calls.length,0);
+    assert.deepEqual(warm.bytes,r.bytes);
+  }
 });
