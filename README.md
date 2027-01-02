@@ -21,6 +21,7 @@ iOS 播放期间的请求和响应脚本都使用独立的 WebView 进程。插�
 | Egern | [SpotifyLyrics.yaml](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Egern/script/SpotifyLyrics.yaml) | Egern 插件 |
 | Quantumult X | [SpotifyLyrics.conf](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/QuantumultX/script/SpotifyLyrics.conf) | Quantumult X 重写 |
 | Shadowrocket | [SpotifyLyrics.sgmodule](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Shadowrocket/script/SpotifyLyrics.sgmodule) | Shadowrocket 模块 |
+| Shadowrocket · 广告过滤 | [Spotify.sgmodule](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/dev/Shadowrocket/script/Spotify.sgmodule) | [单独安装与设置](Shadowrocket/Docs/Spotify.md)，默认保留首页播客推荐 |
 
 本地构建的 Surge 模块版本为 `2026.12.31.2`，Loon 的 Version Date 为 `2026-12-31 12:54:13`。远程订阅的版本以模块详情为准。[Loon 正式版安装入口](https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/main/Loon/script/SpotifyLyrics.lpx)
 
