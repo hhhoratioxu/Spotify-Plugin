@@ -1,14 +1,15 @@
 // Shadowrocket adapter by hhhoratioxu. Upstream MIT license in LICENSE.
 // devchristian1337/loon-plugins @ b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c
 (function runShadowrocket(response, request, argument) {
-  const status = response.statusCode ?? response.status;
+  const status = response.statusCode || response.status;
   if (!/^(?:HTTP\/[\d.]+\s+)?200(?:\s|$)/i.test(String(status).trim())) return $done({});
 
   let body = response.body;
-  if (body == null || typeof body === "string") body = response.bodyBytes;
+  if (body == null || typeof body === "string" || body.byteLength === 0) body = response.bodyBytes;
   if (ArrayBuffer.isView(body)) {
     body = new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
-  } else if (body instanceof ArrayBuffer || (Array.isArray(body) && body.length <= 4194304)) {
+  } else if (Object.prototype.toString.call(body) === "[object ArrayBuffer]" ||
+             (Array.isArray(body) && body.length <= 4194304)) {
     body = new Uint8Array(body);
   } else {
     return $done({});
