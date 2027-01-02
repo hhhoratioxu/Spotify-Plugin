@@ -1,24 +1,24 @@
 {
   "repository": "hhhoratioxu/Spotify-Plugin",
-  "revision": "39b70a3a2e4b61c31ce3ceb8044a881d8ba67e43",
+  "revision": "cffeeb1dfed91f56bded06b941c5984665d52c6c",
   "upstream": "devchristian1337/loon-plugins",
   "upstreamRevision": "b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c",
   "scripts": {
     "spot-NoHomeAd.js": {
       "upstreamSha256": "b70941ad5e8b84ba1ff6d0ddbd60bf8ee82b5f8c8ac676ae11e27ddb176dcae5",
-      "sha256": "fb3f89cfb801d6f97d2f7b7e15f024f59a372a24ab1d8793db48ac87192f24da"
+      "sha256": "9af45fd4d4860a991b26d51da248d65b0970757ee7e692359ce561c46ba56085"
     },
     "spot-NoSearchAd.js": {
       "upstreamSha256": "26b03cde567825355dce25a303948d9c35fe9307456d2e846f1a6ae2af5c5a0a",
-      "sha256": "666aa31b48c9a6384c6753346849be864c97aff34e4d10364a7e16fe2c24b181"
+      "sha256": "88f45f4935572ee525f28e5b664e3be56a17af8991471471db447314bdc92a3c"
     },
     "spot-NoScrollAd.js": {
       "upstreamSha256": "2f1182c83e3b2cf3cb6e4f62b1cddb9d643ab0b0a47f307c22e2161109339299",
-      "sha256": "ac1b7cab9575142f6939ce8cbfca91fbcdd744ef061b9d2ba149108e52e04487"
+      "sha256": "f69766ad402f0ec248ae21e83e508ab49d5cb49ce9559d9db4314549414a32a3"
     },
     "spot-proto-ev3.js": {
       "upstreamSha256": "2e71f12635099911fa78fbefaa6f04d1739e5b0f2794f4656550543c707c6940",
-      "sha256": "d31b51c6fb6ded388982a9e7b6fe3791c82a920522600d1cbd662557e89b5a50"
+      "sha256": "909bc8b8ed5566d35f80c365b52ba577682defb28e5eaef01fdf62c73130d3f8"
     }
   }
 }

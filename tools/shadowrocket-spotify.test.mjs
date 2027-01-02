@@ -26,8 +26,10 @@ function config(overrides = {}) {
     const [, pattern, action] = line.split(',');
     return [new RegExp(pattern), action];
   });
-  const headers = section('Header Rewrite').map(line =>
-    new RegExp(line.match(/^http-request (\S+) header-del if-none-match$/)[1]));
+  const headers = section('Header Rewrite').map(line => {
+    const [, pattern, action] = line.match(/^http-request (\S+) (.+)$/);
+    return {pattern: new RegExp(pattern), action};
+  });
   const scripts = section('Script').map(line => {
     const [name, data] = line.split(' = ');
     return {name, ...parse(data, '=')};
@@ -35,7 +37,8 @@ function config(overrides = {}) {
   return {
     section, scripts,
     local: url => urls.find(([re]) => re.test(url))?.[1],
-    strip: url => headers.some(re => re.test(url)),
+    strip: url => headers.some(h => h.pattern.test(url)),
+    headerActions: url => headers.filter(h => h.pattern.test(url)).map(h => h.action),
     hooks: url => scripts.filter(s => new RegExp(s.pattern).test(url))
   };
 }
@@ -56,12 +59,12 @@ test('Spotify Shadowrocket pins every script, its original bytes and the MIT not
   assert.match(pins.revision, /^[a-f0-9]{40}$/);
   assert.equal(pins.repository, 'hhhoratioxu/Spotify-Plugin');
   const prefix = 'https://raw.githubusercontent.com/' + pins.repository + '/' + pins.revision + '/' + root + 'Spotify/';
-  assert.equal(profile.scripts.length, 5);
+  assert.equal(profile.scripts.length, 4);
   assert.deepEqual(new Set(profile.scripts.map(s => s['script-path'])), new Set(Object.keys(pins.scripts).map(file => prefix + file)));
   for (const script of profile.scripts) {
     assert.equal(script.type, 'http-response');
-    assert.equal(script['requires-body'], 'true');
-    assert.equal(script['binary-body-mode'], 'true');
+    assert.equal(script['requires-body'], '1');
+    assert.equal(script['binary-body-mode'], '1');
     assert.equal(script['max-size'], '4194304');
     assert.equal(script.timeout, '10');
   }
@@ -93,10 +96,10 @@ test('both host forms, ports, query strings, header removal and local replies ma
       const hooks = profile.hooks(url);
       assert.equal(hooks.length, 1, url);
       assert.equal(hooks[0]['script-path'].split('/').pop(), file);
-      assert.equal(profile.strip(url), /^(user-customization-service|remote-config-resolver|nebula)\//.test(path));
+      assert.equal(profile.strip(url), /^(bootstrap|user-customization-service|remote-config-resolver|nebula)\//.test(path));
       assert.equal(profile.local(url), undefined);
     }
-    for (const path of ['ads/foo','ad-logic/foo','v2/ad-on-app-open','premium-marketing/upsellOffer']) {
+    for (const path of ['ads', 'ads/foo', 'ad-logic/foo', 'ad-logic?slot=1', 'ad-on-app-open', 'v2/ad-on-app-open', 'premium-marketing/upsellOffer']) {
       assert.equal(profile.local(base + path), 'REJECT');
     }
     assert.equal(profile.local(base + 'gabo-receiver-service/v3/events'), 'REJECT-200');
@@ -113,7 +116,7 @@ test('unrelated hosts, ports, lyrics, metadata and playback URLs are untouched',
       assert.equal(profile.strip(base + path), false);
     }
   }
-  for (const path of ['color-lyrics/v2/track/abc', 'metadata/4/track/123', 'connect-state/v1/devices/abc', 'other?next=/ad-on-app-open', 'nebula/v1/configuration/other']) {
+  for (const path of ['color-lyrics/v2/track/abc', 'metadata/4/track/123', 'connect-state/v1/devices/abc', 'other?next=/ad-on-app-open', 'nebula/v1/configuration/other', 'adsense/test', 'v1/customize-other', 'user-customization-service/v1/customize-prefs', 'bootstrap/v1/bootstrap/track']) {
     assert.deepEqual(profile.hooks(host + path), []);
     assert.equal(profile.local(host + path), undefined);
     assert.equal(profile.strip(host + path), false);
@@ -121,7 +124,7 @@ test('unrelated hosts, ports, lyrics, metadata and playback URLs are untouched',
 });
 
 test('three independent filters and the podcast switch keep their defaults across 16 combinations', () => {
-  assert.deepEqual(defaults, {discovery_match: '^', membership_match: '^', ai_dj_match: '^', hide_podcast_recs: 'false'});
+  assert.deepEqual(defaults, {discovery_match: '^', membership_match: '^', ai_dj_match: '^', hide_podcast_recs: 'false', check_config: 'false'});
   const filters = ['discovery_match', 'membership_match', 'ai_dj_match'];
   const paths = ['watch-feed-entrypoints/v1/discovery-from-seed', 'pam-view-service/v1', 'playlist/37i9dQZF1EYkqdzj48dyYq'];
   for (let i = 0; i < 16; i++) {
@@ -143,12 +146,13 @@ function field(n, ...items) {
 }
 function run(path, response, options = {}) {
   const url = host + path;
-  const script = profile.hooks(url)[0];
+  const script = (options.profile || profile).hooks(url)[0];
   const code = read(root + 'Spotify/' + script['script-path'].split('/').pop());
   const calls = [];
   runInNewContext(code, {
     Uint8Array, ArrayBuffer, console: {log() {}}, $prefs: {}, $task: {},
-    $request: {url, headers: {}, method: path.startsWith('nebula') ? 'GET' : 'POST'},
+    $request: {url, headers: {}, method: options.method ?? (path.startsWith('nebula') ? 'GET' : 'POST')},
+    $notification: {post: (...args) => options.notices?.push(args)},
     $response: response, $argument: options.arg ?? script.argument, $done: data => calls.push(data)
   }, {timeout: 2000});
   assert.equal(calls.length, 1);
@@ -190,4 +194,78 @@ test('empty, oversized, malformed and non-200 payloads pass through exactly once
     }
     for (const status of [204, 304, 401, 500]) assert.equal(run(path, {status, body: field(30, 'a')}), null);
   }
+});
+
+test('configuration hooks and cache rewrites use the same bounded paths', () => {
+  for (const path of [...cases.slice(3).map(([path]) => path), 'v1/customize']) {
+    for (const suffix of ['', '/', '?v=2', '/?v=2']) {
+      const url = host + path + suffix;
+      assert.deepEqual(profile.hooks(url).map(h => h.name), ['Spotify-Protobuf']);
+      assert.deepEqual(profile.headerActions(url), [
+        'header-del if-none-match', 'header-del if-modified-since', 'header-replace Accept-Encoding identity'
+      ]);
+    }
+  }
+  const attr = field(1, field(1, 'type'), field(2, field(4, 'free')));
+  const body = field(1, field(3, attr));
+  const response = {status: 200, body};
+  const expected = run(cases[4][0], response);
+  assert.ok(expected?.length > body.length);
+  assert.deepEqual(run('v1/customize/?version=1', response), expected);
+  assert.equal(run('v1/customize', response, {method: 'GET'}), null);
+});
+
+test('GET and POST resolver bodies agree and metadata remains byte-identical around the payload', () => {
+  const url = 'remote-config-resolver/v3/configuration/';
+  const body = field(1, field(1, 'id'), [16, 1], field(3, field(1, field(1, 'scope'), field(2, 'key')), field(3, [8, 1])), [32, 1]);
+  const post = run(url, {status: 200, body});
+  assert.ok(post?.length > body.length);
+  const get = data => run(url + '?x=1', {statusCode: '200', body: data}, {method: 'GET'});
+  assert.deepEqual(get(body), post);
+  const before = field(9, 'before'), after = field(10, 'after');
+  assert.deepEqual(get(Buffer.concat([before, body, after])), Buffer.concat([before, post, after]));
+  assert.equal(get(Buffer.concat([body, body])), null);
+  assert.equal(get(field(1, 'unrecognized')), null);
+  assert.equal(run(url, {status: 200, body}, {method: 'DELETE'}), null);
+});
+
+test('foreign ArrayBuffers and empty primary views fall back without dropping binary bytes', () => {
+  const att = field(1, field(1, 'type'), field(2, field(4, 'free')));
+  const feeds = [
+    field(1, field(1, 'aet.spotify.com'), field(1, 'keep')),
+    field(1, field(1, field(1, 's|brand-ad'), field(20, 'a'))),
+    field(1, field(30, 'a')), att
+  ];
+  const paths = [cases[0][0], cases[1][0], cases[2][0], cases[6][0]];
+  for (const [i, body] of feeds.entries()) {
+    const expected = run(paths[i], {status: 200, body});
+    assert.ok(expected);
+    const other = runInNewContext('new Uint8Array(input).buffer', {input: [...body]});
+    assert.equal(other instanceof ArrayBuffer, false);
+    assert.deepEqual(run(paths[i], {status: 200, body: other}), expected);
+    assert.deepEqual(run(paths[i], {status: 200, body: new Uint8Array(0), bodyBytes: other}), expected);
+  }
+});
+
+test('configuration check is opt-in, local, and excludes URLs, account data and headers', () => {
+  const notices = [];
+  const path = 'nebula/v1/configuration/attributes/?token=DO-NOT-LOG';
+  const body = field(1, field(1, 'type'), field(2, field(4, 'free')));
+  const response = {status: 200, body, headers: {'x-unknown':'DO-NOT-LOG'}};
+  const result = run(path, response, {notices});
+  assert.ok(result);
+  assert.equal(notices.length, 0);
+  const options = {notices, profile: config({check_config: 'true'})};
+  assert.deepEqual(run(path, response, options), result);
+  assert.equal(run(path, {status: 304}, options), null);
+  assert.equal(run(path, {status: 200, body: 'abc'}, options), null);
+  assert.equal(run(path, {status: 200, body: Uint8Array.of(31,139)}, options), null);
+  assert.equal(run(path, {status: 200, body: Uint8Array.of(10,255)}, options), null);
+  assert.equal(notices.length, 5);
+  assert.match(notices[0][1], /200.*已改写/);
+  assert.match(notices[1][1], /304.*缓存/);
+  assert.match(notices[2][1], /二进制/);
+  assert.match(notices[3][1], /gzip/);
+  assert.match(notices[4][1], /未识别/);
+  assert.doesNotMatch(JSON.stringify(notices), /DO-NOT-LOG|spotify\.com|free|x-unknown|token/);
 });

@@ -1,13 +1,13 @@
 #!name=Spotify
-#!desc=Shadowrocket 版，过滤首页、搜索与播放页广告。默认隐藏发现推荐、会员信息和 AI DJ，保留播客推荐。需 HTTPS 解密。仅修改客户端，不会开通 Premium。
+#!desc=Shadowrocket 2027.01.02.1，首次启用后请重新登录 Spotify。过滤首页、搜索与播放页广告。默认隐藏发现推荐、会员信息和 AI DJ，保留播客推荐。需 HTTPS 解密。仅修改客户端，不会开通 Premium。
 #!author=devchristian1337, hhhoratioxu
 #!homepage=https://github.com/hhhoratioxu/Spotify-Plugin/blob/dev/Shadowrocket/Docs/Spotify.md
 #!icon=https://raw.githubusercontent.com/devchristian1337/loon-plugins/b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c/App-Icons/spotify.png
 #!category=Spotify
 #!date=2027-01-02
-#!version=2027.01.02
-#!arguments=discovery_match:^,membership_match:^,ai_dj_match:^,hide_podcast_recs:false
-#!arguments-desc=前三项填 ^ 隐藏，填 (?!) 显示。\ndiscovery_match 控制播放页发现推荐\nmembership_match 控制设置页会员信息\nai_dj_match 控制 AI DJ\nhide_podcast_recs 填 true 隐藏首页播客推荐，填 false 保留
+#!version=2027.01.02.1
+#!arguments=discovery_match:^,membership_match:^,ai_dj_match:^,hide_podcast_recs:false,check_config:false
+#!arguments-desc=前三项填 ^ 隐藏，填 (?!) 显示。\ndiscovery_match 控制播放页发现推荐\nmembership_match 控制设置页会员信息\nai_dj_match 控制 AI DJ\nhide_podcast_recs 填 true 隐藏首页播客推荐，填 false 保留\ncheck_config 临时填 true 查看本地配置处理通知，检查后改回 false
 # Upstream MIT · https://github.com/devchristian1337/loon-plugins/blob/b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c/Plugins/Spotify.lpx
 
 [General]
@@ -16,23 +16,23 @@ force-http-engine-hosts = %APPEND% spclient.wg.spotify.com, *-spclient.spotify.c
 [Rule]
 AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,UDP),(DST-PORT,443)),REJECT-NO-DROP
 DOMAIN,aet.spotify.com,REJECT
-URL-REGEX,^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/(?:ads/|ad-logic/|[^?#]*/ad-on-app-open|premium-marketing/upsellOffer),REJECT
+URL-REGEX,^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/(?:(?:ads|ad-logic|premium-marketing/upsellOffer)|(?:[^?]*/)?ad-on-app-open)(?:[/?]|$),REJECT
 URL-REGEX,^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/gabo-receiver-service,REJECT-200
 URL-REGEX,^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/pendragon,REJECT-DICT
-URL-REGEX,{{{discovery_match}}}https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/watch-feed-entrypoints/v\d/discovery-from-seed,REJECT-DICT
+URL-REGEX,{{{discovery_match}}}https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/watch-feed-entrypoints/v\d+/discovery-from-seed,REJECT-DICT
 URL-REGEX,{{{membership_match}}}https://[\w-]+-spclient\.spotify\.com(?::443)?/pam-view-service/,REJECT-DICT
-URL-REGEX,{{{ai_dj_match}}}https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/[^#]*37i9dQZF1EYkqdzj48dyYq,REJECT-DICT
+URL-REGEX,{{{ai_dj_match}}}https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/.*37i9dQZF1EYkqdzj48dyYq,REJECT-DICT
 
 [Header Rewrite]
-http-request ^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/user-customization-service/v1/customize header-del if-none-match
-http-request ^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/(?:remote-config-resolver/v\d+/configuration|nebula/v\d+/configuration/attributes)(?:\?[^#]*)?$ header-del if-none-match
+http-request ^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/(?:bootstrap/v1/bootstrap|(?:user-customization-service/)?v1/customize|remote-config-resolver/v\d+/configuration|nebula/v\d+/configuration/attributes)/?(?:\?.*)?$ header-del if-none-match
+http-request ^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/(?:bootstrap/v1/bootstrap|(?:user-customization-service/)?v1/customize|remote-config-resolver/v\d+/configuration|nebula/v\d+/configuration/attributes)/?(?:\?.*)?$ header-del if-modified-since
+http-request ^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/(?:bootstrap/v1/bootstrap|(?:user-customization-service/)?v1/customize|remote-config-resolver/v\d+/configuration|nebula/v\d+/configuration/attributes)/?(?:\?.*)?$ header-replace Accept-Encoding identity
 
 [Script]
-Spotify-Search = type=http-response,pattern=^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/browsita/v\d+/browse,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/39b70a3a2e4b61c31ce3ceb8044a881d8ba67e43/Shadowrocket/script/Spotify/spot-NoSearchAd.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10
-Spotify-Home = type=http-response,pattern=^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/casita/v\d+/home/,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/39b70a3a2e4b61c31ce3ceb8044a881d8ba67e43/Shadowrocket/script/Spotify/spot-NoHomeAd.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,argument={{{hide_podcast_recs}}}
-Spotify-Scroll = type=http-response,pattern=^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/scrollsita/v\d+/scroll/spotify,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/39b70a3a2e4b61c31ce3ceb8044a881d8ba67e43/Shadowrocket/script/Spotify/spot-NoScrollAd.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10
-Spotify-Protobuf-Bootstrap = type=http-response,pattern=^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/(?:bootstrap/v1/bootstrap|user-customization-service/v1/customize)(?:\?.*)?$,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/39b70a3a2e4b61c31ce3ceb8044a881d8ba67e43/Shadowrocket/script/Spotify/spot-proto-ev3.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10
-Spotify-Protobuf-Config = type=http-response,pattern=^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/(?:remote-config-resolver/v\d+/configuration|nebula/v\d+/configuration/attributes)(?:\?[^#]*)?$,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/39b70a3a2e4b61c31ce3ceb8044a881d8ba67e43/Shadowrocket/script/Spotify/spot-proto-ev3.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10
+Spotify-Search = type=http-response,pattern=^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/browsita/v\d+/browse,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/cffeeb1dfed91f56bded06b941c5984665d52c6c/Shadowrocket/script/Spotify/spot-NoSearchAd.js,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=10
+Spotify-Home = type=http-response,pattern=^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/casita/v\d+/home/,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/cffeeb1dfed91f56bded06b941c5984665d52c6c/Shadowrocket/script/Spotify/spot-NoHomeAd.js,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=10,argument={{{hide_podcast_recs}}}
+Spotify-Scroll = type=http-response,pattern=^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/scrollsita/v\d+/scroll/spotify,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/cffeeb1dfed91f56bded06b941c5984665d52c6c/Shadowrocket/script/Spotify/spot-NoScrollAd.js,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=10
+Spotify-Protobuf = type=http-response,pattern=^https://(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?/(?:bootstrap/v1/bootstrap|(?:user-customization-service/)?v1/customize|remote-config-resolver/v\d+/configuration|nebula/v\d+/configuration/attributes)/?(?:\?.*)?$,script-path=https://raw.githubusercontent.com/hhhoratioxu/Spotify-Plugin/cffeeb1dfed91f56bded06b941c5984665d52c6c/Shadowrocket/script/Spotify/spot-proto-ev3.js,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=10,argument={{{check_config}}}
 
 [MITM]
 hostname = %APPEND% spclient.wg.spotify.com, *-spclient.spotify.com
